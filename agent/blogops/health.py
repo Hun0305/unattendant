@@ -12,7 +12,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from . import records, status
+from . import pause, records, status
 from .config import KST, Config
 from .store import Store
 
@@ -84,6 +84,9 @@ def check(config: Config, store: Store, *, bot_state=unit_state, status_age=stat
     held = [d["draft_id"] for d in drafts if d["status"] == "held"]
 
     notices = []
+    paused = pause.state(config)
+    if paused:
+        notices.append(f"운영자가 발행을 멈춰 두었다: {pause.describe(paused)}. 발행과 영어판을 올리지 않고 하루 요약에 적는다")
     bot = bot_state(BOT_UNIT)
     if bot not in ("active", "unknown"):
         notices.append(f"디스코드 봇이 멈춰 있다({BOT_UNIT}: {bot}). 승인 버튼이 듣지 않으니 review 명령으로 승인해야 한다")

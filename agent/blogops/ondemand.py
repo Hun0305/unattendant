@@ -30,10 +30,12 @@ PATH_UNIT = "huninn-cycle-now.path"
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
-def watcher_active(config: Config, run: Optional[Runner] = None) -> bool:
-    """systemd path 유닛이 켜져 있고, 지켜보는 파일이 이 설정의 요청 파일과 같은가."""
+def watcher_active(config: Config, run: Optional[Runner] = None, unit: str = PATH_UNIT, target=None) -> bool:
+    """systemd path 유닛이 켜져 있고, 지켜보는 파일이 이 설정의 요청 파일과 같은가.
+    unit·target을 주면 다른 요청 파일(내리기, unpublish.py)도 같은 방법으로 확인한다."""
+    target = target or config.cycle_request_path
     try:
-        result = (run or subprocess.run)(["systemctl", "show", PATH_UNIT, "-p", "ActiveState", "-p", "Paths"],
+        result = (run or subprocess.run)(["systemctl", "show", unit, "-p", "ActiveState", "-p", "Paths"],
                                          capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return False
@@ -44,7 +46,7 @@ def watcher_active(config: Config, run: Optional[Runner] = None) -> bool:
             state = value.strip()
         elif key == "Paths":  # 예: /home/hun/unattendant/live/logs/.cycle-request (PathExists)
             watched.append(os.path.realpath(re.sub(r"\s*\(\w+\)\s*$", "", value.strip())))
-    return state == "active" and os.path.realpath(config.cycle_request_path) in watched
+    return state == "active" and os.path.realpath(target) in watched
 
 
 def count_today(config: Config) -> int:

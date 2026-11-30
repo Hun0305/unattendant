@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from . import backlog, frontmatter, log, polish, records, status
+from . import backlog, frontmatter, log, pause, polish, records, status
 from .config import Config, find_tool
 from .store import STATUS_LABELS, Store
 
@@ -38,7 +38,16 @@ class PublishError(Exception):
 Verify = Callable[[str, str], bool]
 
 
+def ensure_not_paused(config: Config) -> None:
+    """운영자가 발행을 멈춰 두었으면 PublishError (pause.py). publish_post와 add_english가 가장 먼저 본다."""
+    try:
+        pause.check(config)
+    except pause.PausedError as e:
+        raise PublishError(str(e)) from None
+
+
 def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | None = None) -> dict:
+    ensure_not_paused(config)
     status = store.status(draft_id)
     if status != "approved":
         raise PublishError(f"사람이 승인한 그 버전만 발행할 수 있다 (지금: {STATUS_LABELS[status]})")
@@ -110,6 +119,8 @@ def receipt(store: Store, draft_id: str, meta: dict) -> dict:
     mem = status.memory_gb()
     record = {
         "cycle": os.environ.get("BLOGOPS_CYCLE_ID") or None,
+        # 누가 발행을 허락했나 (docs/phase2.md 3.2). 지금은 운영자 승인뿐이다. 사후 거부 창이 생기면 veto-window, auto
+        "approval": "operator",
         "model": meta.get("model"),
         "polished_by": polish.polished_by(meta),
         "drafted": meta["created_at"],
