@@ -172,7 +172,7 @@ IndexNow 키 파일은 사이트 루트에 공개로 둔다(IndexNow가 요구�
 | Huninn (매장) | `state/` 변경 | 새 글 (`content/posts/`) |
 
 - **파일 주인**: `state/`와 `site/content/posts/`는 Huninn, 나머지는 사람. 같은 파일을 양쪽에서 고치지 않는다.
-- **동기화**: Huninn은 사이클을 시작할 때 두 레포를 `git pull --ff-only`로 받고, 사이트가 바뀌었으면 다시 빌드한다. 사람은 작업실에서 작업을 시작할 때 `git pull`을 먼저 한다.
+- **동기화**: Huninn은 사이클을 시작할 때 두 레포를 `git pull --ff-only`로 받고, 사이트가 바뀌었으면 다시 빌드한다. 운영 레포가 바뀌었으면 사이클 프로세스를 새 코드로 다시 띄운다(`cycle.reexec`, 같은 PID로 `os.execv`). 이미 불러온 `cycle.py`는 pull 뒤에도 옛 판이라, 머지 직후 첫 사이클이 옛 모델·제한으로 돈 일이 있었다(2026-12-01). 다시 뜬 프로세스는 받은 결과(`HUNINN_CYCLE_PULLED`)를 이어받아 pull을 되풀이하지 않고, `cycles.jsonl`에 `restarted: true`를 남긴다. 사람은 작업실에서 작업을 시작할 때 `git pull`을 먼저 한다.
 - **push가 겹치면**: 늦은 쪽이 거절된다. Huninn은 `git pull --rebase` 후 한 번 더 push하고, 그래도 실패하면 #긴급으로 알린다.
 - **구분**: deploy key는 레포마다 하나라 양쪽이 같은 키로 push한다. 누가 했는지는 커밋 작성자(`Huninn` / `Hun0305`)로 구분한다.
 - **Caddy**: `~/unattendant/live/site/public`을 서빙하도록 경로를 바꾼다.

@@ -33,6 +33,9 @@ DEFAULT_EFFORT = "high"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # blogops 툴 하나가 오래 걸릴 수 있다(polish_draft가 agy를 기다린다, 최대 polish.TIMEOUT). claude의 MCP 툴 제한을 그보다 길게 둔다
 MCP_TOOL_TIMEOUT_MS = 15 * 60 * 1000
+# 시작에 받은 운영 레포가 바뀌었으면 새 코드로 다시 띄운다. 다시 뜬 프로세스는 받은 결과를 이 변수로 이어받는다
+# (2026-12-01: 이미 불러온 cycle.py는 pull 뒤에도 옛 판이라, 머지 직후 첫 사이클이 옛 모델·제한으로 돌았다)
+PULLED_ENV = "HUNINN_CYCLE_PULLED"
 TIMEOUT = 25 * 60  # systemd 제한(30분)보다 먼저 멈춰서 기록과 알림을 남긴다
 RESULT_MAX = 2000
 WEEKDAYS = "월화수목금토일"
@@ -201,8 +204,16 @@ def _append(config: Config, record: dict) -> None:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def reexec(pulled: dict) -> None:
+    """같은 PID로 새 코드를 띄운다. 잠금 파일은 exec 때 닫혀(파이썬 파일은 상속되지 않는다) 새 프로세스가 다시 잡는다."""
+    os.environ[PULLED_ENV] = json.dumps(pulled)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, [sys.executable, "-m", "blogops.cycle", *sys.argv[1:]])
+
+
 def run(config: Config, *, model: str | None = None, effort: str | None = None, timeout: float = TIMEOUT,
-        transport=None) -> dict:
+        transport=None, restart=None) -> dict:
     config.logs_dir.mkdir(parents=True, exist_ok=True)
     with open(config.logs_dir / ".cycle.lock", "w") as lock:
         try:
@@ -213,18 +224,23 @@ def run(config: Config, *, model: str | None = None, effort: str | None = None, 
         # 유닛을 일부만 바꿔 설치해도 path 유닛이 같은 요청으로 계속 돌지 않게 여기서도 지운다
         config.cycle_request_path.unlink(missing_ok=True)
         return _run_cycle(config, model or os.environ.get("HUNINN_MODEL") or DEFAULT_MODEL,
-                          effort_setting(effort), timeout, transport)
+                          effort_setting(effort), timeout, transport, restart)
 
 
-def _run_cycle(config: Config, model: str, effort: str, timeout: float, transport) -> dict:
+def _run_cycle(config: Config, model: str, effort: str, timeout: float, transport, restart=None) -> dict:
     started = config.now()
     cycle_id = f"cycle-{started:%Y%m%dT%H%M%S}"
     record = {"cycle": cycle_id, "started": started.isoformat(timespec="seconds"), "model": model, "effort": effort,
               "dry_run": bool(os.environ.get("BLOGOPS_NO_PUBLISH")), "estimate": True}
     dry = record["dry_run"]
+    inherited = os.environ.pop(PULLED_ENV, None)  # claude에는 넘기지 않는다
     try:
-        if not dry:
+        if inherited is not None:
+            record.update(pulled=json.loads(inherited), restarted=True)
+        elif not dry:
             record["pulled"] = sync.pull_all(config)
+            if record["pulled"].get("ops") and restart:
+                restart(record["pulled"])  # 돌아오지 않는다
     except sync.SyncError as e:
         record["error"] = f"사이클을 시작하지 못했다: {e}"
     try:
@@ -282,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        record = run(config, model=args.model, effort=args.effort)
+        record = run(config, model=args.model, effort=args.effort, restart=reexec)
     except CycleError as e:
         print(f"사이클을 시작하지 않았다: {e}", file=sys.stderr)
         return 2
