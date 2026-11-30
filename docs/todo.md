@@ -119,7 +119,10 @@ Huninn이 Claude Code(`claude -p`)로 하루 한 번 돌며 글감 선정부터 
   - [x] `polish_draft`·`decide_polish` 툴, 원본 대조(숫자·링크·코드·그림·분량), 승인 요청 전 다듬기 결정 확인, receipt `polished_by`, `ops/huninn/polish-prompt.md`, 프롬프트 흐름. 테스트 224개 통과. 다듬기는 기본 꺼짐(`BLOGOPS_POLISH`)
   - [x] P2 로그인 → T1·T2·T3·T4·T7·T8 (2026-12-01, engines.md 6절 시험 기록). `--sandbox`만으로는 셸 실행·비밀값 파일 읽기·작업 폴더 쓰기가 됐다 → `--settings`로 모든 툴 deny, 다시 시험해 모두 거부. systemd 제한 아래 56초·141MB. 자동 업데이트는 `AGY_CLI_DISABLE_AUTO_UPDATE=1`(효과는 아직 로그로 확인 못 함)
   - [ ] agy 대화 기록 정리: 호출마다 0.5~0.7MB가 Huninn `HOME`에 쌓인다(T6). `agy conversations clean --older-than 14d -y`를 사이클 끝이나 타이머로
-  - [ ] `huninn.env`에 `BLOGOPS_POLISH=agy` → 첫 사이클의 다듬기 로그와 반영 여부 확인
+  - [x] `huninn.env`에 `BLOGOPS_POLISH=agy` → 첫 사이클의 다듬기 로그와 반영 여부 확인 (2026-12-01 01:00 강제 사이클. 사이클은 시작 때 불러온 옛 cycle.py라 Sonnet으로 돌았다. Carbon medium 240초, 대조 통과, 툴 사용 없음. Claude가 원본에 있던 문장을 "추가됐다"고 보고 건너뛰어 원본으로 승인 요청)
+  - [x] 첫 사이클 뒤 바꿈 (2026-12-01, 운영자 결정): 대조를 통과한 Carbon 판 자동 반영(`decide_polish` 없앰), 반영 뒤 고치면 다시 다듬기, Carbon 판을 못 받으면 보류·#긴급(실패 종류별 안내), 결과에 문장 단위 `diff`, 모델 `gemini-4-carbon-high`(같은 글 355초, medium 240초), agy 14분·MCP 툴 15분, 같은 판은 하루 한 번
+  - [ ] 머지 뒤 승인 대기 중인 `20261105-llm-bench-invalid-five`(원본 판)를 반려해 Carbon 판으로 다시 승인 요청
+  - [ ] agy 로그인 유지: 접근 토큰(1시간) 만료 뒤 자동 갱신되는지 확인, 14:00 사이클 다듬기 로그
   - [ ] 사이트 발행 기록(post-receipt.html)에 `polished_by` 표시, 소개 페이지의 모델 설명(Sonnet → Opus, 다듬기) 갱신 (사이트 레포)
   - [ ] 1~2주 뒤 Opus 사이클 비용(추정)과 구독 한도 경고 확인
 

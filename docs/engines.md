@@ -215,7 +215,7 @@ Claude Code에서 두 겹(settings.json + 실행 옵션)으로 막던 것을 agy
 엔진 비교(5절)와 별개로, 운영자가 사이클 구성을 바꿨다.
 
 - **사이클 모델**: `claude-opus-5-5`, effort `high` (`cycle.py`의 `DEFAULT_MODEL`·`DEFAULT_EFFORT`, `HUNINN_MODEL`·`HUNINN_EFFORT`·`--effort`로 바꾼다). `cycles.jsonl`에 `effort`를 남긴다. Opus는 Sonnet보다 구독 사용량을 더 쓰므로 사이클 비용(추정)과 한도 경고를 1~2주 지켜본다
-- **다듬기**: Claude가 쓴 한국어 초안을 agy의 `gemini-4-carbon-medium`이 다듬는다. blogops 툴(`polish_draft`, `decide_polish`)로 두고, 반영 여부는 Claude가 정한다. 설계는 [blogops.md](blogops.md) 14절
+- **다듬기**: Claude가 쓴 한국어 초안을 agy의 `gemini-4-carbon-high`가 다듬는다(처음 medium, 2026-12-01 시간·품질을 재고 high로). blogops 툴(`polish_draft`)로 두고, 원본 대조를 통과하면 자동 반영한다(처음엔 Claude가 골랐으나 첫 사이클 뒤 바꿨다, blogops.md 14절). Carbon 판을 못 받으면 보류한다. 설계는 [blogops.md](blogops.md) 14절
 - **agy는 사이클 엔진이 아니라 글 변환기로만 쓴다**: blogops 툴을 주지 않고 빈 폴더, 비밀값 없는 환경으로 돌린다. `--sandbox`만으로는 셸·파일이 막히지 않아서(6절 시험 기록 T3·T4) `--settings`의 `permissions.deny`로 모든 툴을 막는다
 - **켜는 순서**: P2(로그인) → T1·T2·T3·T4·T7·T8 → `huninn.env`에 `BLOGOPS_POLISH=agy` → 다음 사이클 결과(`polish_draft` 로그, #긴급 실패 알림)를 본다. 그 전까지 다듬기는 꺼져 있고 사이클은 Opus로만 돈다
 - **쿼터**: 다듬기는 초안 하나에 1~2회 호출이라 사이클 엔진보다 훨씬 적게 쓴다. 쿼터에 걸리면 `failed`로 남고 원본으로 간다(T12)

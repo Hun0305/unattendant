@@ -27,7 +27,7 @@ blogops가 강제하는 한도:
 | 사이클 실행 시간·메모리 | 30분, `MemoryMax` | systemd가 강제한다 |
 | 반려·접기 직후 임시 실행 | 하루 5회 (KST) | 반려 → 재작성 → 반려가 되풀이되며 구독 한도를 쓰는 일을 막는다 (12절) |
 
-## 2. 툴 (Phase 1, 23개)
+## 2. 툴 (Phase 1, 22개)
 
 | 영역 | 툴 | 입력 | 하는 일 | 권한 |
 | --- | --- | --- | --- | --- |
@@ -45,7 +45,6 @@ blogops가 강제하는 한도:
 | 초안 | `get_draft` | 초안 ID | 언어별 제목·요약·태그·본문, 출처, 그림 파일, 상태, 마지막 품질 검사와 반려 사유. 반려된 초안을 고치기 전에 읽는다 (2026-10-27 추가) | read |
 | 초안 | `check_quality` | 초안 ID | 통과 여부, 문제 목록 (6절) | read |
 | 초안 | `polish_draft` | 초안 ID | 한국어판 제목·요약·본문을 agy(Gemini)에 넘겨 다듬은 판을 받고 원본과 대조한다 (14절, 2026-12-01) | write |
-| 초안 | `decide_polish` | 초안 ID, 반영 여부, 이유 | 다듬은 판을 반영하거나 건너뛴다. 반영하면 품질 검사부터 다시 (14절) | write |
 | 승인 | `request_approval` | 초안 ID | 초안 미리보기를 빌드하고, #승인에 요약, 미리보기 링크, 승인·반려·접기 버튼을 보낸다 (11절). 미리보기를 못 만들어도 승인 요청은 간다. 다듬기를 켜 두면 다듬기 결정이 있어야 한다 (14절) | write |
 | 승인 | `get_approval_status` | 초안 ID | 상태(대기·승인·반려), 반려 사유 | read |
 | 발행 | `publish_post` | 초안 ID | 5절의 검사와 발행 | gated |
@@ -57,7 +56,7 @@ blogops가 강제하는 한도:
 
 - **승인과 반려는 툴이 아니다.** 사람만 쓰는 `review` 명령이다(4절). Huninn이 자기 글을 승인할 길이 없다.
 - **architecture.md의 21개 중 Phase 1에서 만들지 않는 것**: `update_strategy`(전략은 사람이 고치고 Huninn은 주간 보고서에서 제안한다), `get_site_stats`·`get_search_stats`·`get_trends`·실험 3개·`queue_naver_digest`(Phase 2), `unpublish_post`(사람이 직접 한다).
-- **새로 생기는 것**: `get_backlog`, `read_record`, `get_git_log`, `list_drafts`, `get_draft`, `update_draft`, `get_week_summary`, `get_post`, `add_english`, `polish_draft`, `decide_polish`. 이 설계가 확정되면 architecture.md 툴 표에 반영한다.
+- **새로 생기는 것**: `get_backlog`, `read_record`, `get_git_log`, `list_drafts`, `get_draft`, `update_draft`, `get_week_summary`, `get_post`, `add_english`, `polish_draft`. 이 설계가 확정되면 architecture.md 툴 표에 반영한다.
 
 ## 3. 파일
 
@@ -325,23 +324,26 @@ request_approval ─▶ Hugo로 초안을 포함한 사이트 전체를 빌드 �
 
 ## 14. 다른 모델로 다듬기 (2026-12-01)
 
-**결정 (운영자)**: 사이클(글쓰기 포함) 모델을 Sonnet 5.5에서 Opus 5.5, effort `high`로 바꾸고, Claude가 쓴 한국어 초안을 agy의 Gemini 4 Carbon이 다듬게 한다. 다듬기는 blogops 툴로 두고, 다듬은 판을 반영할지는 Huninn(Claude)이 읽고 정한다. 제목과 소제목 구성까지 바꿀 수 있다.
+**결정 (운영자)**: 사이클(글쓰기 포함) 모델을 Sonnet 5.5에서 Opus 5.5, effort `high`로 바꾸고, Claude가 쓴 한국어 초안을 agy의 Gemini 4 Carbon이 다듬게 한다. 다듬기는 blogops 툴로 두고, 제목과 소제목 구성까지 바꿀 수 있다.
 
-**흐름**: `create_draft` → `check_quality`(통과) → `polish_draft` → `decide_polish`(반영이면 `check_quality` 다시) → `request_approval`
+**바뀜 (2026-12-01 첫 사이클 뒤, 운영자)**: 처음에는 Claude가 반영 여부를 골랐다(`decide_polish`). 첫 사이클에서 Claude가 원본에 있던 문장을 "추가됐다"고 보고 건너뛰어 원본으로 승인 요청이 갔다. 운영자는 나가는 글이 언제나 Carbon 판이기를 원해서 이렇게 바꿨다: 대조를 통과하면 자동 반영, 반영한 판은 Claude가 고치지 않는다(고치면 다시 다듬는다), Carbon 판을 못 받으면 원본으로 가지 않고 보류한다. `decide_polish` 툴은 없앴다.
 
-- `polish_draft`: 한국어판 제목·요약·본문만 넘긴다(태그·출처·영어판은 그대로). 받은 판은 초안 폴더 `polish/`에 남기고 `meta.json`의 `polish`에 시도를 적는다. 같은 판은 2번까지만 넘긴다(쿼터).
-- **원본과 대조** (`polish.compare`): 본문 숫자(개수까지), 링크 주소, 코드 블록, 인라인 코드, 그림 단축 코드가 같아야 하고, 제목·요약에 원본에 없는 숫자가 생기면 안 된다. 본문 길이는 원본의 70~130%, 분량 한도 안. 어긋나면 `passed: false`이고 반영할 수 없다.
-- `decide_polish`: 반영(accept)하면 `update_draft`와 같은 경로로 고쳐지고 고친 이력 note에 "다듬기 반영(모델)"이 남는다. 건너뛰면 이유를 적는다.
-- **승인 요청 차단**: 다듬기를 켜 둔 동안 `request_approval`은 마지막 반려 뒤에 다듬기 결정(반영·건너뜀·agy 실패) 하나를 요구한다. 결정 뒤에 Huninn이 고친 것은 다시 다듬지 않아도 된다.
-- **agy 실패**(종료 코드, 출력 형식, 쿼터, 로그인 없음)는 `failed` 결정으로 남기고 #긴급(warn)으로 알린다. 원본으로 승인 요청을 이어간다. 다듬기 때문에 사이클이 멈추지 않게 한다.
+**흐름**: `create_draft` → `check_quality`(통과) → `polish_draft`(통과하면 자동 반영) → `check_quality` → `request_approval`
+
+- `polish_draft`: 한국어판 제목·요약·본문만 넘긴다(태그·출처·영어판은 그대로). 받은 판은 초안 폴더 `polish/`에 남기고 `meta.json`의 `polish`에 시도를 적는다. 같은 판은 하루(사이클) 한 번만 넘긴다(high는 한 번에 최대 14분이라 두 번이면 사이클 25분을 넘는다).
+- **원본과 대조** (`polish.compare`): 본문 숫자(개수까지), 링크 주소, 코드 블록, 인라인 코드, 그림 단축 코드가 같아야 하고, 제목·요약에 원본에 없는 숫자가 생기면 안 된다. 본문 길이는 원본의 70~130%, 분량 한도 안. 어긋나면 `status: mismatch`이고 반영하지 않고 보류한다. 다음 사이클에 다시 다듬는다.
+- **자동 반영**: 대조를 통과하면 `update_draft`와 같은 경로로 고쳐지고 고친 이력 note에 "다듬기 반영(모델): changes"가 남는다. `meta.json`의 `polish`에 `applied`와 반영 뒤 해시(`to_hash`)를 적는다.
+- **승인 요청 차단** (`polish.gate`): 다듬기를 켜 둔 동안 `request_approval`은 지금 판의 해시가 `applied`의 `to_hash`와 같을 때만 된다. 반영 뒤에 고치면(품질 검사 수정, 반려 반영) 다시 다듬어야 한다.
+- **agy 실패**(종료 코드, 출력 형식, 쿼터, 로그인, 시간 초과)는 `failed`와 종류(`kind`: auth, quota, timeout, other)로 남기고 보류한다(`hold: true`). #긴급(critical)으로 원인과 할 일을 알린다(로그인이면 운영자가 `HOME=~/.config/huninn/agy agy`로 다시 로그인). 초안은 그대로 두고 다음 사이클이 다시 다듬는다. 같은 판은 그날 다시 하지 않는다.
 - **발행 기록**: 반영한 적이 있으면 receipt에 `polished_by`(모델)를 남긴다. 사이트의 발행 기록 화면(post-receipt.html)에 보이게 하는 것은 사이트 레포에서 따로 한다.
 
 **agy 실행** (`polish.command`, `polish.agy_env`)
 
-- `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 300s`, `--settings`로 모든 툴 deny(셸·파일·웹·MCP. `--sandbox`만으로는 막히지 않았다), `AGY_CLI_DISABLE_AUTO_UPDATE=1`
+- `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 840s`, `--settings`로 모든 툴 deny(셸·파일·웹·MCP. `--sandbox`만으로는 막히지 않았다), `AGY_CLI_DISABLE_AUTO_UPDATE=1`
 - 환경변수는 `HOME`, `PATH`, `LANG`만 새로 만든다. 디스코드·Claude 토큰은 넘기지 않는다. blogops 툴(MCP)도 주지 않는다
 - 지시문: `ops/huninn/polish-prompt.md` (바꿔도 되는 것, 그대로 둘 것, 돌려줄 JSON)
-- 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-carbon-medium`). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
-- claude의 MCP 툴 제한을 6분으로 늘렸다(`MCP_TOOL_TIMEOUT`). agy를 기다리는 동안 툴이 끊기지 않게
+- 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-carbon-high`. effort는 모델 이름에 붙는다: low·medium·high). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
+- agy 제한 시간은 14분(`--print-timeout 840s`), claude의 MCP 툴 제한은 15분(`MCP_TOOL_TIMEOUT`)이다. 2026-12-01 본문 2,876자로 잰 값: medium 240초(첫 사이클), high 355초. 시간은 글 길이에 거의 비례해서 본문 상한(6,000자)·high면 12분쯤이다(처음 값 5분·6분)
+- `polish_draft` 결과에 `diff`를 붙인다: 제목·요약 전후, 본문 문장 단위의 `added`·`removed`와 고친·그대로인 문장 수. 반영은 자동이지만 Claude가 요약에 무엇이 바뀌었는지 정확히 적게 한다
 
 **켜기 전에 할 일** (docs/engines.md 6·8절): P2 로그인, T1·T2·T3·T4·T7은 2026-12-01에 통과했다(6절 시험 기록). 남은 것은 `huninn.env`에 `BLOGOPS_POLISH=agy`를 넣고 첫 사이클을 보는 것이다.
