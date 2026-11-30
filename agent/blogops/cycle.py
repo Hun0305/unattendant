@@ -7,6 +7,8 @@ claude -p를 blogops 툴만 쥐여 한 번 돌리고, 결과를 logs/cycles.json
 - 작업 폴더: 레포 밖(~/.config/huninn/work)에서 돌려 레포의 CLAUDE.md를 읽지 않게 한다
 - 동기화(blogops/sync.py): 시작에 두 레포를 pull, 끝에 state/를 Huninn 이름으로 커밋·push. 시험 실행(BLOGOPS_NO_PUBLISH)은 건너뛴다
 - 실패(종료 코드, is_error, 시간 초과)는 #긴급(멘션)으로, 툴 호출 상한에 걸리면 #긴급으로 알린다
+- 비용: 모델별 사용량을 API 사용 장부(logs/usage.jsonl, blogops/usage.py)에 남기고, 끝난 날의 집계를
+  metrics/costs.csv로 써서 state와 같이 커밋한다 (docs/phase2.md 2절)
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import env, notify, sync
+from . import env, notify, sync, usage
 from .config import Config, find_tool
 from .env import EnvError
 from .notify import NotifyError
@@ -36,6 +38,8 @@ MCP_TOOL_TIMEOUT_MS = 15 * 60 * 1000
 # 시작에 받은 운영 레포가 바뀌었으면 새 코드로 다시 띄운다. 다시 뜬 프로세스는 받은 결과를 이 변수로 이어받는다
 # (2026-12-01: 이미 불러온 cycle.py는 pull 뒤에도 옛 판이라, 머지 직후 첫 사이클이 옛 모델·제한으로 돌았다)
 PULLED_ENV = "HUNINN_CYCLE_PULLED"
+# claude_env가 구독 토큰을 넘기는 동안은 구독이다. API 키로 바꾸면(docs/phase2.md 4절 2단계) "metered"로 바꾼다
+ANTHROPIC_BILLING = "subscription"
 TIMEOUT = 25 * 60  # systemd 제한(30분)보다 먼저 멈춰서 기록과 알림을 남긴다
 RESULT_MAX = 2000
 WEEKDAYS = "월화수목금토일"
@@ -152,7 +156,7 @@ def summarize(stdout: str) -> dict:
 
 
 def tool_stats(config: Config, cycle_id: str, days: set[str]) -> dict:
-    """서버가 남긴 logs/YYYY-MM-DD.jsonl에서 이 사이클의 툴 호출을 센다."""
+    """서버가 남긴 logs/YYYY-MM-DD.jsonl에서 이 사이클의 툴 호출을 센다. 건드린 초안(drafts)은 비용 배분에 쓴다."""
     calls, errors, limit_hit, tools = 0, 0, False, {}
     for day in sorted(days):
         path = config.logs_dir / f"{day}.jsonl"
@@ -171,7 +175,8 @@ def tool_stats(config: Config, cycle_id: str, days: set[str]) -> dict:
                 tools[rec["tool"]] = tools.get(rec["tool"], 0) + 1
             elif rec.get("event") == "tool_limit":
                 limit_hit = True
-    return {"tool_calls": calls, "tool_errors": errors, "tool_limit_hit": limit_hit, "tools": tools}
+    return {"tool_calls": calls, "tool_errors": errors, "tool_limit_hit": limit_hit, "tools": tools,
+            "drafts": usage.cycle_drafts(config, cycle_id, days)}
 
 
 def _alert(config: Config, record: dict, transport) -> None:
@@ -231,7 +236,7 @@ def _run_cycle(config: Config, model: str, effort: str, timeout: float, transpor
     started = config.now()
     cycle_id = f"cycle-{started:%Y%m%dT%H%M%S}"
     record = {"cycle": cycle_id, "started": started.isoformat(timespec="seconds"), "model": model, "effort": effort,
-              "dry_run": bool(os.environ.get("BLOGOPS_NO_PUBLISH")), "estimate": True}
+              "dry_run": bool(os.environ.get("BLOGOPS_NO_PUBLISH")), "estimate": True, "billing": ANTHROPIC_BILLING}
     dry = record["dry_run"]
     inherited = os.environ.pop(PULLED_ENV, None)  # claude에는 넘기지 않는다
     try:
@@ -261,6 +266,10 @@ def _run_cycle(config: Config, model: str, effort: str, timeout: float, transpor
     # claude가 실패해도 이미 바꾼 state/는 커밋해야 다음 pull이 막히지 않는다 (동기화 실패로 멈춘 날은 바뀐 게 없다)
     if not dry and "pulled" in record:
         try:
+            usage.write_csv(config)  # 끝난 날(어제까지)의 공개 집계. 같은 커밋에 들어간다
+        except (OSError, ValueError) as e:
+            record["usage_error"] = f"metrics/costs.csv를 쓰지 못했다: {e}"
+        try:
             record["state_commit"] = sync.commit_state(config, cycle_id)
         except sync.SyncError as e:
             record["sync_error"] = str(e)
@@ -270,6 +279,11 @@ def _run_cycle(config: Config, model: str, effort: str, timeout: float, transpor
                               or record.get("exit_code") or record.get("claude_error"))
     record = {"ts": ended.isoformat(timespec="seconds"), **record,
               "seconds": round((ended - started).total_seconds())}
+    try:  # 장부 기록이 잘못돼도 사이클 기록과 알림은 남긴다
+        for row in usage.cycle_rows(record):
+            usage.append(config, row)
+    except Exception as e:  # noqa: BLE001
+        record["usage_error"] = f"사용 장부에 쓰지 못했다: {e}"
     _alert(config, record, transport)
     _append(config, record)
     return record

@@ -5,6 +5,7 @@ import json
 from datetime import date, datetime, timedelta
 from typing import Optional
 
+from . import usage
 from .config import Config
 from .store import Store
 
@@ -54,4 +55,7 @@ def week(config: Config, store: Store, week_start: Optional[str] = None) -> dict
         "cycles": {"count": len(cycles), "failed": sum(1 for c in cycles if c.get("is_error")),
                    "cost_usd_estimate": round(sum(c.get("total_cost_usd") or 0 for c in cycles), 4),
                    "note": "Phase 1은 Pro 구독이라 비용은 claude -p가 계산한 추정치다 (실제 청구 아님)"},
+        # API 사용 장부의 공급자별 합계 (docs/phase2.md 2절). list_usd는 정가 환산, billed_usd는 실제 청구액
+        "api_costs": {**usage.totals(usage.read(config), start, end),
+                      "note": "구독(Claude Pro, Google AI Pro)으로 쓴 호출은 실제 청구가 0이고, 정가는 종량이었다면 낼 돈이다"},
     }

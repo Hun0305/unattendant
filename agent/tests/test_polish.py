@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from blogops import polish
+from blogops import polish, usage
 from blogops.polish import PolishError
 from helpers import REAL_ROOT, good_body, make_env
 
@@ -51,6 +51,22 @@ class PolishTest(unittest.TestCase):
     def reply(self, **change):
         return {"title": "30건 중 5건이 무효였던 밤", "description": "다듬은 요약",
                 "body": BODY.replace("재 보니", "재어 보니"), "changes": "어미를 고쳤다", **change}
+
+    def test_applied_and_failed_polish_are_in_ledger(self):
+        agy = FakeAgy(self.reply())
+        with mock.patch.dict(os.environ, {"BLOGOPS_CYCLE_ID": "cycle-x"}):
+            polish.polish_draft(self.config, self.store, self.draft_id, runner=agy)
+        row = usage.read(self.config)[-1]
+        self.assertEqual((row["provider"], row["api"], row["purpose"], row["billing"], row["draft_id"], row["cycle"]),
+                         ("google", "agy", "polish", "subscription", self.draft_id, "cycle-x"))
+        self.assertEqual((row["tokens"]["input"], row["ok"]), (10, True))  # FakeAgy의 usage
+        self.store.update_draft(self.draft_id, note="시험",
+                               ko={"body": self.store.read(self.draft_id)["langs"]["ko"]["body"] + " 더"})
+        polish.polish_draft(self.config, self.store, self.draft_id,
+                            runner=lambda cmd, env, cwd, timeout: (1, "", "quota exceeded"))
+        row = usage.read(self.config)[-1]
+        self.assertEqual((row["ok"], row["list_usd"]), (False, 0.0))
+        self.assertTrue(row["error_kind"])
 
     def test_passed_version_is_applied_automatically(self):
         agy = FakeAgy(self.reply())

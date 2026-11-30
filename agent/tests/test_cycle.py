@@ -7,7 +7,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from blogops import cycle, log
+from datetime import datetime
+
+from blogops import cycle, log, usage
+from blogops.config import KST, Config
 from helpers import REAL_ROOT, make_env
 from test_notify import FAKE_ENV, FakeTransport
 
@@ -237,6 +240,41 @@ class ToolStatsTest(unittest.TestCase):
             day = config.now().date().isoformat()
             self.assertEqual(cycle.tool_stats(config, "c1", {day})["tool_calls"], 1)
             self.assertEqual(cycle.tool_stats(config, "c2", {day})["tool_errors"], 1)
+
+
+
+
+class CycleLedgerTest(CycleBase):
+    def test_cycle_writes_ledger_with_touched_drafts(self):
+        with mock.patch.object(cycle.usage, "cycle_drafts", return_value=["d1"]):
+            record = cycle.run(self.config, transport=FakeTransport())
+        self.assertEqual((record["billing"], record["drafts"]), ("subscription", ["d1"]))
+        rows = usage.read(self.config)
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual((row["provider"], row["api"], row["purpose"], row["model"], row["billing"]),
+                         ("anthropic", "claude-code", "cycle", "claude-sonnet-5-5", "subscription"))
+        self.assertEqual((row["cycle"], row["drafts"], row["ok"]), (record["cycle"], ["d1"], True))
+        self.assertAlmostEqual(row["list_usd"], (10 * 2 + 20 * 10) / 1e6, places=8)
+
+    def test_failed_cycle_is_in_ledger(self):
+        os.environ["FAKE_CLAUDE_MODE"] = "fail"
+        cycle.run(self.config, transport=FakeTransport())
+        self.assertEqual([r["ok"] for r in usage.read(self.config)], [False])
+
+    def test_cycle_writes_metrics_before_commit(self):
+        os.environ.pop("BLOGOPS_NO_PUBLISH")
+        usage.record(Config(root=self.config.root, clock=lambda: datetime(2026, 10, 7, 14, tzinfo=KST)), provider="anthropic",
+                     api="claude-code", purpose="cycle", model="claude-opus-5-5", billing="subscription",
+                     tokens={"input": 10})
+        seen = {}
+
+        def commit(config, cycle_id):
+            seen["csv"] = (config.root / "metrics" / "costs.csv").exists()
+        with mock.patch.object(cycle.sync, "pull_all", return_value={"ops": False, "site": False}), \
+                mock.patch.object(cycle.sync, "commit_state", side_effect=commit):
+            cycle.run(self.config, transport=FakeTransport())
+        self.assertEqual(seen, {"csv": True})
 
 
 if __name__ == "__main__":
