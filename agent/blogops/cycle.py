@@ -27,7 +27,12 @@ from .env import EnvError
 from .notify import NotifyError
 
 # 지정하지 않으면 Pro 기본 모델이 쓰이고, 기본 모델은 바뀔 수 있다 (ops/README.md). HUNINN_MODEL로 바꾼다
-DEFAULT_MODEL = "claude-sonnet-5-5"
+# 2026-12-01 Sonnet 5.5 → Opus 5.5, effort high (운영자 결정, docs/engines.md 8절). HUNINN_EFFORT로 바꾼다
+DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_EFFORT = "high"
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# blogops 툴 하나가 오래 걸릴 수 있다(polish_draft가 agy를 기다린다, 최대 polish.TIMEOUT). claude의 MCP 툴 제한을 그보다 길게 둔다
+MCP_TOOL_TIMEOUT_MS = 6 * 60 * 1000
 TIMEOUT = 25 * 60  # systemd 제한(30분)보다 먼저 멈춰서 기록과 알림을 남긴다
 RESULT_MAX = 2000
 WEEKDAYS = "월화수목금토일"
@@ -63,7 +68,14 @@ def mcp_config(config: Config, cycle_id: str, model: str | None = None) -> dict:
     return data
 
 
-def command(config: Config, mcp_path: Path, model: str) -> list[str]:
+def effort_setting(effort: str | None = None) -> str:
+    value = effort or os.environ.get("HUNINN_EFFORT") or DEFAULT_EFFORT
+    if value not in EFFORTS:
+        raise CycleError(f"effort는 {', '.join(EFFORTS)} 중 하나다: {value!r}")
+    return value
+
+
+def command(config: Config, mcp_path: Path, model: str, effort: str = DEFAULT_EFFORT) -> list[str]:
     """ops/README.md "실행 옵션". 사용자 메시지는 stdin으로 넘긴다(--tools, --mcp-config가 값을 여러 개 받는다)."""
     binary = os.environ.get("HUNINN_CLAUDE") or find_tool("claude")
     if not binary:
@@ -71,6 +83,7 @@ def command(config: Config, mcp_path: Path, model: str) -> list[str]:
     prompt = (config.root / "ops" / "huninn" / "prompt.md").read_text(encoding="utf-8")
     return [binary, "-p",
             "--model", model,
+            "--effort", effort,
             "--system-prompt", prompt,
             "--tools", "",
             "--mcp-config", str(mcp_path), "--strict-mcp-config",
@@ -85,6 +98,7 @@ def claude_env(config: Config) -> dict:
     base = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC_"))}
     base["CLAUDE_CODE_OAUTH_TOKEN"] = env.get(config, "CLAUDE_CODE_OAUTH_TOKEN")
     base["CLAUDE_CONFIG_DIR"] = str(huninn_home() / "claude")  # 셸에 사람용 값이 있어도 쓰지 않는다
+    base["MCP_TOOL_TIMEOUT"] = str(MCP_TOOL_TIMEOUT_MS)
     return base
 
 
@@ -187,7 +201,8 @@ def _append(config: Config, record: dict) -> None:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def run(config: Config, *, model: str | None = None, timeout: float = TIMEOUT, transport=None) -> dict:
+def run(config: Config, *, model: str | None = None, effort: str | None = None, timeout: float = TIMEOUT,
+        transport=None) -> dict:
     config.logs_dir.mkdir(parents=True, exist_ok=True)
     with open(config.logs_dir / ".cycle.lock", "w") as lock:
         try:
@@ -197,13 +212,14 @@ def run(config: Config, *, model: str | None = None, timeout: float = TIMEOUT, t
         # 반려·접기 직후 요청(ondemand.py)은 이 실행이 처리한다. 서비스의 ExecStartPre도 지우지만,
         # 유닛을 일부만 바꿔 설치해도 path 유닛이 같은 요청으로 계속 돌지 않게 여기서도 지운다
         config.cycle_request_path.unlink(missing_ok=True)
-        return _run_cycle(config, model or os.environ.get("HUNINN_MODEL") or DEFAULT_MODEL, timeout, transport)
+        return _run_cycle(config, model or os.environ.get("HUNINN_MODEL") or DEFAULT_MODEL,
+                          effort_setting(effort), timeout, transport)
 
 
-def _run_cycle(config: Config, model: str, timeout: float, transport) -> dict:
+def _run_cycle(config: Config, model: str, effort: str, timeout: float, transport) -> dict:
     started = config.now()
     cycle_id = f"cycle-{started:%Y%m%dT%H%M%S}"
-    record = {"cycle": cycle_id, "started": started.isoformat(timespec="seconds"), "model": model,
+    record = {"cycle": cycle_id, "started": started.isoformat(timespec="seconds"), "model": model, "effort": effort,
               "dry_run": bool(os.environ.get("BLOGOPS_NO_PUBLISH")), "estimate": True}
     dry = record["dry_run"]
     try:
@@ -219,7 +235,7 @@ def _run_cycle(config: Config, model: str, timeout: float, transport) -> dict:
         with tempfile.TemporaryDirectory(prefix="huninn-cycle-") as tmp:
             mcp_path = Path(tmp) / "mcp.json"
             mcp_path.write_text(json.dumps(mcp_config(config, cycle_id, model), ensure_ascii=False), encoding="utf-8")
-            code, out, err, timed_out = _run(command(config, mcp_path, model), user_message(cycle_id, started),
+            code, out, err, timed_out = _run(command(config, mcp_path, model, effort), user_message(cycle_id, started),
                                              workdir, claude_env(config), timeout)
         record.update(exit_code=code, timed_out=timed_out, **summarize(out))
         if code != 0 or timed_out or record["claude_error"]:
@@ -246,13 +262,19 @@ def _run_cycle(config: Config, model: str, timeout: float, transport) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="run-cycle", description="Huninn 하루 사이클을 한 번 돌린다")
     parser.add_argument("--model", help=f"모델 (기본: HUNINN_MODEL, 없으면 {DEFAULT_MODEL})")
+    parser.add_argument("--effort", choices=EFFORTS, help=f"effort (기본: HUNINN_EFFORT, 없으면 {DEFAULT_EFFORT})")
     parser.add_argument("--show", action="store_true", help="실행할 명령과 MCP 설정만 보여 주고 돌리지 않는다")
     args = parser.parse_args(argv)
     config = Config.from_env()
     model = args.model or os.environ.get("HUNINN_MODEL") or DEFAULT_MODEL
 
     if args.show:
-        cmd = command(config, Path("<임시 폴더>/mcp.json"), model)
+        try:
+            effort = effort_setting(args.effort)
+        except CycleError as e:
+            print(e, file=sys.stderr)
+            return 2
+        cmd = command(config, Path("<임시 폴더>/mcp.json"), model, effort)
         cmd[cmd.index("--system-prompt") + 1] = f"<ops/huninn/prompt.md {len(cmd[cmd.index('--system-prompt') + 1])}자>"
         print("작업 폴더:", huninn_home() / "work")
         print("명령:", " ".join(json.dumps(c, ensure_ascii=False) if not c or " " in c else c for c in cmd))
@@ -260,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        record = run(config, model=args.model)
+        record = run(config, model=args.model, effort=args.effort)
     except CycleError as e:
         print(f"사이클을 시작하지 않았다: {e}", file=sys.stderr)
         return 2

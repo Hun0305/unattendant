@@ -73,6 +73,13 @@ class CycleBase(unittest.TestCase):
 
 
 class CycleTest(CycleBase):
+    def test_effort_from_env_and_invalid_effort(self):
+        with mock.patch.dict(os.environ, {"HUNINN_EFFORT": "medium"}):
+            self.assertEqual(cycle.effort_setting(), "medium")
+        self.assertEqual(cycle.effort_setting("max"), "max")
+        with self.assertRaises(cycle.CycleError):
+            cycle.effort_setting("turbo")
+
     def test_success(self):
         t = FakeTransport()
         record = cycle.run(self.config, transport=t)
@@ -93,6 +100,8 @@ class CycleTest(CycleBase):
         self.assertEqual(args[args.index("--setting-sources") + 1], "user")
         self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk")
         self.assertEqual(args[args.index("--model") + 1], cycle.DEFAULT_MODEL)
+        self.assertEqual(args[args.index("--effort") + 1], cycle.DEFAULT_EFFORT)
+        self.assertEqual(record["effort"], cycle.DEFAULT_EFFORT)
         self.assertTrue(args[args.index("--system-prompt") + 1].startswith("너는 Huninn이다"))
         self.assertIn("시험 실행", call["stdin"])
         self.assertIn(record["cycle"], call["stdin"])
