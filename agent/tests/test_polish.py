@@ -58,6 +58,9 @@ class PolishTest(unittest.TestCase):
         call = agy.calls[0]
         self.assertEqual(call["cmd"][call["cmd"].index("--model") + 1], polish.DEFAULT_MODEL)
         self.assertIn("--sandbox", call["cmd"])
+        deny = json.loads(call["cmd"][call["cmd"].index("--settings") + 1])["permissions"]["deny"]
+        self.assertTrue({"command(*)", "read_file(*)", "write_file(*)"} <= set(deny))  # 툴을 모두 막는다
+        self.assertEqual(call["env"]["AGY_CLI_DISABLE_AUTO_UPDATE"], "1")
         self.assertIn("벤치 무효", call["cmd"][2])  # 초안이 프롬프트에 들어간다
         self.assertEqual(call["env"]["HOME"], str(Path(os.environ["HUNINN_HOME"]) / "agy"))
         self.assertNotIn("DISCORD_BOT_TOKEN", call["env"])  # 비밀값은 넘기지 않는다

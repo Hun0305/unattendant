@@ -47,6 +47,15 @@ SCHEMA = {
     "required": ["title", "description", "body", "changes"],
 }
 
+# 다듬기에는 툴이 필요 없다. --sandbox만으로는 셸·파일 읽기·작업 폴더 쓰기가 막히지 않았다 (engines.md 8절 T3·T4).
+# deny가 allow보다 앞서므로 agy 설정 파일에 무엇이 있든 이 규칙이 이긴다
+SETTINGS = {
+    "permissions": {"deny": ["command(*)", "read_file(*)", "write_file(*)",
+                             "read_url(*)", "execute_url(*)", "mcp(*)"]},
+    "allowNonWorkspaceAccess": False,
+    "toolPermission": "strict",
+}
+
 Runner = Callable[[list[str], dict, Path, float], tuple[int, str, str]]
 
 
@@ -125,13 +134,15 @@ def command(prompt: str, polish_model: str) -> list[str]:
             "--json-schema", json.dumps(SCHEMA),
             "--print-timeout", f"{TIMEOUT}s",
             "--sandbox",
+            "--settings", json.dumps(SETTINGS),
             "--disable-slash-commands"]
 
 
 def agy_env() -> dict:
     # 비밀값(디스코드·클로드 토큰 등)은 넘기지 않는다. 필요한 것만 새로 만든다
+    # 자동 업데이트는 끈다. 버전은 사람이 agy update로 올리고 시험한다 (T8)
     return {"HOME": str(agy_home()), "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+            "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "AGY_CLI_DISABLE_AUTO_UPDATE": "1"}
 
 
 def _run(cmd: list[str], env: dict, cwd: Path, timeout: float) -> tuple[int, str, str]:
@@ -156,7 +167,8 @@ def _json_text(value: str) -> dict:
 
 def parse_output(stdout: str) -> tuple[dict, dict]:
     """agy --output-format json의 출력에서 다듬은 판과 사용량을 꺼낸다.
-    필드 이름은 docs/engines.md T2에서 확인한 것을 쓰고, 모르는 형식이면 PolishError."""
+    agy 1.5.20 실측(T2): {"status": "SUCCESS", "response": "<JSON 문자열>", "structured_output": {...},
+    "usage": {...}}. structured_output을 먼저 보고, 모르는 형식이면 PolishError."""
     try:
         outer = json.loads(stdout)
     except ValueError:
