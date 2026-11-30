@@ -138,6 +138,17 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(self.store.status(self.draft_id), "held")
         self.assertEqual(backlog.items(Config.from_env(), "blocked")[0]["id"], "naming")
 
+    def test_reject_drop_keep_backlog(self):
+        self.request()
+        code, out, err = run("reject", self.draft_id, "다른 판으로 대신한다", "--drop", "--keep-backlog")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("글감은 그대로 뒀다", out)
+        self.assertEqual(self.store.status(self.draft_id), "held")
+        self.assertEqual(backlog.items(Config.from_env(), "blocked"), [])
+        code, _, err = run("reject", self.draft_id, "x", "--keep-backlog")  # --drop 없이는 거부
+        self.assertEqual(code, 1)
+        self.assertIn("--drop", err)
+
     def test_reject_tells_what_happens_next(self):
         self.request()
         _, out, _ = run("reject", self.draft_id, "출처가 없다")

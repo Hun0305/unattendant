@@ -7,6 +7,7 @@
     review preview <초안ID>        승인 대기 초안의 미리보기를 (없으면) 만들고 주소를 보인다
     review approve <초안ID>        지금 내용의 해시로 승인을 기록한다
     review reject <초안ID> "사유"  반려를 기록한다. 사유는 필수. --drop이면 글감을 접는다(반려 + 보류 + 글감 blocked)
+                                  --drop --keep-backlog이면 이 초안만 접고 글감은 그대로 둔다 (이미 반려된 초안도 된다)
     review receipts               발행 기록(receipt)이 없는 발행 글의 기록을 남은 기록으로 만들어 보인다. 파일은 고치지 않는다
 
 디스코드 #승인의 버튼은 같은 기록을 남긴다 (blogops/decisions.py, bot.py).
@@ -131,7 +132,8 @@ def _cmd_approve(store: Store, args) -> None:
 
 
 def _cmd_reject(store: Store, args) -> None:
-    decision = decisions.reject(store.config, store, args.draft_id, args.reason, drop=args.drop)
+    decision = decisions.reject(store.config, store, args.draft_id, args.reason, drop=args.drop,
+                                keep_backlog=args.keep_backlog)
     print(f"{'접었다' if args.drop else '반려했다'}: {args.draft_id}")
     print(decisions.next_step(decision))
     _finish(store, decision)
@@ -183,6 +185,8 @@ def main(argv=None) -> int:
     p.add_argument("draft_id")
     p.add_argument("reason")
     p.add_argument("--drop", action="store_true", help="이 글감을 접는다: 반려 + 보류 + 글감 blocked")
+    p.add_argument("--keep-backlog", action="store_true",
+                   help="--drop과 같이: 이 초안만 접고 글감은 그대로 둔다. 같은 글감을 다른 초안이 이어 쓸 때")
     sub.add_parser("receipts", help="발행 기록이 빠진 발행 글의 기록 (보이기만 한다)")
     args = parser.parse_args(argv)
 
