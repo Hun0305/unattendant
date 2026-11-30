@@ -1,0 +1,28 @@
+# 운영자가 디스코드에서 요청한 글 내리기 (docs/phase2.md 3.5). huninn-unpublish.path가 시작한다.
+# 하는 일: logs/.unpublish-request를 읽고 지운 뒤 git rm → 실제 빌드 → 운영자 이름으로 커밋·push → 404 확인
+#          → 초안 기록에 "내림" → #일일요약. 실패하면 #긴급으로 알린다
+# 사이클이 돌고 있으면 사이클 잠금(logs/.cycle.lock)이 풀릴 때까지 기다린다(최대 25분)
+# 제한은 huninn-cycle.service와 같다. 셸에서는 review unpublish로 같은 일을 한다
+# 설치와 확인: ops/README.md "글 내리기와 발행 정지"
+[Unit]
+Description=Unpublish a post on operator request (unattendant.dev)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=hun
+Group=hun
+WorkingDirectory=/home/hun/unattendant/live/agent
+Environment=BLOGOPS_ROOT=/home/hun/unattendant/live
+ExecStart=/home/hun/unattendant/live/agent/.venv/bin/python -m blogops.unpublish --from-request
+# hugo, gitleaks(사이트 레포 pre-commit 훅)가 ~/.local/bin에 있다
+Environment=PATH=/home/hun/.local/bin:/usr/local/bin:/usr/bin:/bin
+# 사이클을 기다리는 25분 + 빌드·push
+TimeoutStartSec=35min
+MemoryMax=1G
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/hun/unattendant/live /home/hun/.cache

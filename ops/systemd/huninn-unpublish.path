@@ -1,0 +1,16 @@
+# 디스코드 /unpublish로 운영자가 글을 내린다 (docs/phase2.md 3.5).
+# 봇은 사이트 레포에 쓸 수 없어서 logs/.unpublish-request만 만들고, 이 유닛이 huninn-unpublish.service를 시작한다.
+# 서비스(agent/blogops/unpublish.py)가 요청 파일을 읽자마자 지우므로 요청 하나에 한 번만 돈다.
+# 설치와 확인: ops/README.md "글 내리기와 발행 정지"
+[Unit]
+Description=Unpublish a post when the operator asks from Discord
+
+[Path]
+PathExists=/home/hun/unattendant/live/logs/.unpublish-request
+Unit=huninn-unpublish.service
+# 요청 파일이 지워지지 않는 고장이 나도 계속 돌지 않게 한다
+TriggerLimitIntervalSec=1h
+TriggerLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target
