@@ -18,6 +18,8 @@ Huninn이 시스템을 건드리는 통로인 blogops. 설계는 [docs/blogops.m
 | `blogops/preview.py` | 승인 대기 초안의 미리보기 (docs/blogops.md 11절): 초안을 포함해 사이트 전체를 빌드해 `state/previews/<토큰>/`에 둔다. 토큰 주소, 지금 버전만, 결정이 나면 삭제 |
 | `blogops/buttons.py` | #승인 버튼 형식(`bo:<동작>:<초안ID>:<해시12자>`)과 REST용 components. discord.py 없이 쓴다 |
 | `blogops/decisions.py` | 승인·반려·접기. `review` 명령과 봇이 같이 쓴다. 기록·로그를 한 번만 남기고 `via`(cli·discord)로 구분. 결정 뒤 정리(`finish`) 포함 |
+| `blogops/pause.py` | 발행 정지 (docs/phase2.md 3.5): `logs/.publish-pause` 또는 `BLOGOPS_PUBLISH_PAUSE`가 있으면 `publish_post`·`add_english`가 거부한다. `review pause`·`resume`, 디스코드 `/pause`·`/resume` |
+| `blogops/unpublish.py` | 발행한 글 내리기 (사람만): git rm → 실제 빌드 → 운영자 이름으로 커밋·push → 404 확인 → 초안 "내림"·글감 blocked → #일일요약. `review unpublish`, 디스코드 `/unpublish`(요청 파일 → `huninn-unpublish.path`) |
 | `blogops/ondemand.py` | 반려·접기 직후 사이클을 바로 돌려 달라는 요청 (docs/blogops.md 12절): `logs/.cycle-request` 파일 하나만 쓴다(systemd path 유닛이 사이클을 시작한다). 유닛이 이 파일을 지켜볼 때만 요청하고, 하루 5회 상한이 있다 |
 | `blogops/bot.py` | 디스코드 봇(상주, systemd `huninn-bot`): 버튼 클릭을 `decisions`에 넘긴다. 운영자 ID·해시 대조, 승인은 확인 한 번 더. discord.py 필요(선택 의존성) |
 | `blogops/indexnow.py` | IndexNow 색인 요청. 키 파일은 `site/static/<키>.txt`(공개) |
@@ -49,6 +51,8 @@ ops/huninn/review reject <초안ID> "사유"
 ops/huninn/review reject <초안ID> "사유" --drop   # 글감을 접는다: 반려 + 보류 + 글감 blocked (둘 다 사이클을 바로 한 번 더 돌린다)
 ops/huninn/review reject <초안ID> "사유" --drop --keep-backlog   # 이 초안만 접고 글감은 그대로 (이미 반려된 초안도 된다)
 ops/huninn/review preview <초안ID>                # 승인 대기 초안의 미리보기 주소 (폰에서 읽기)
+ops/huninn/review pause "사유"                    # 발행 정지 (디스코드 /pause). 풀기: review resume
+ops/huninn/review unpublish <슬러그> "사유"        # 발행한 글 내리기. 사유는 커밋 메시지에 공개 (디스코드 /unpublish)
 ```
 
 래퍼가 들어 있는 체크아웃의 `state/`를 다룬다. 운영에서는 매장(`~/unattendant/live`)의 래퍼를 쓴다.
