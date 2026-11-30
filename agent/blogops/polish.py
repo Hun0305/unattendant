@@ -303,7 +303,9 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
     current = store.content_hash(draft_id)
     if gate(store, draft_id) is None:
         raise PolishError("지금 판은 이미 Carbon이 다듬어 반영한 판이다. check_quality와 request_approval로 간다")
-    today = [e for e in _entries(store, draft_id) if e.get("from_hash") == current and e["at"][:10] == _today(store)]
+    # 하루 한 번 규칙은 실패한 시도(failed, mismatch)만 센다. 예전 흐름의 proposed·skipped 기록은 시도가 아니다
+    today = [e for e in _entries(store, draft_id) if e.get("from_hash") == current and e["at"][:10] == _today(store)
+             and e.get("status") in ("failed", "mismatch")]
     if any(e.get("timed_out") for e in today):
         raise PolishError("이 판은 오늘 다듬기가 시간 초과로 끝났다. 승인을 요청하지 않고 다음 사이클에 다시 한다")
     if len(today) >= MAX_TRIES_PER_VERSION:

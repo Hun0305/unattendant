@@ -109,6 +109,15 @@ class PolishTest(unittest.TestCase):
                                      runner=FakeAgy(self.reply(body=BODY + BODY)))
         self.assertTrue(any("길이" in p for p in result["problems"]))
 
+    def test_old_flow_records_do_not_count_as_tries(self):
+        # 2026-12-01: 예전 흐름의 proposed·skipped 기록 때문에 새 흐름의 첫 다듬기가 거부됐다
+        current = self.store.content_hash(self.draft_id)
+        for status in ("proposed", "skipped"):
+            self.store.record_polish(self.draft_id, {"at": self.store._ts(), "model": "m", "from_hash": current,
+                                                     "status": status})
+        result = polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
+        self.assertEqual(result["status"], "applied")
+
     def test_diff_shows_only_truly_new_sentences(self):
         added = "이 문장은 원본에 없던 새 주장이다."
         body = BODY.replace("재 보니", "재어 보니") + "\n\n" + added
