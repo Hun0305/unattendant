@@ -114,6 +114,13 @@ Huninn이 Claude Code(`claude -p`)로 하루 한 번 돌며 글감 선정부터 
 - [ ] 블라인드 비교: 글감 3개 × 엔진 2개, 결과 `experiments/engine-compare/` (engines.md 5절)
 - [ ] 판정과 기본 엔진 결정. 바꾸면 ops/README.md·blogops.md·`huninn-cycle.service`(ReadWritePaths, 메모리) 반영 → 매장 적용
 - [ ] D1~D4 문서 확인 (약관, 자격증명 수명, 쿼터, 크레딧 청구)
+- [ ] Opus 글쓰기 + Gemini Carbon 다듬기 (2026-12-01 운영자 결정, engines.md 8절, blogops.md 14절)
+  - [x] 사이클 모델 `claude-opus-5-5`, effort `high` (`cycle.py`, `cycles.jsonl`에 `effort`)
+  - [x] `polish_draft`·`decide_polish` 툴, 원본 대조(숫자·링크·코드·그림·분량), 승인 요청 전 다듬기 결정 확인, receipt `polished_by`, `ops/huninn/polish-prompt.md`, 프롬프트 흐름. 테스트 224개 통과. 다듬기는 기본 꺼짐(`BLOGOPS_POLISH`)
+  - [ ] P2 로그인 → T1·T2(출력 필드 이름을 `polish.parse_output`과 대조)·T3·T4(`--sandbox`로 셸·파일이 막히는지)·T7·T8
+  - [ ] `huninn.env`에 `BLOGOPS_POLISH=agy` → 첫 사이클의 다듬기 로그와 반영 여부 확인
+  - [ ] 사이트 발행 기록(post-receipt.html)에 `polished_by` 표시, 소개 페이지의 모델 설명(Sonnet → Opus, 다듬기) 갱신 (사이트 레포)
+  - [ ] 1~2주 뒤 Opus 사이클 비용(추정)과 구독 한도 경고 확인
 
 ### 준비
 

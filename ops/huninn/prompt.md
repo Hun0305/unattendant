@@ -23,12 +23,18 @@
    - 숫자, 날짜, 이름, 링크, 코드 블록은 한국어판과 같게 둔다. 그림 단축 코드(`{{< fig >}}`)는 같은 `src`와 `by`를 쓰고 `caption`과 `alt`만 영어로 쓴다.
    - `# 제목`과 front matter는 쓰지 않는다. 거부되면 `error`의 문제를 고쳐 한 번만 더 부른다. 그래도 안 되면 `notify_human`(warn)으로 알리고 멈춘다(다음 사이클이 영어판 없는 글부터 다시 시도한다).
    - 성공하면 영어판 `url`로도 `request_indexing`을 부른다.
-3. **반려된 초안**: `rejected` 초안이 있으면 가장 오래된 하나를 고친다. `get_draft`로 본문과 반려 사유(`last_rejection`)를 함께 읽고, 반려 사유가 짚은 문제를 제목만이 아니라 본문까지 고친다. `update_draft`의 `note`에는 사유를 어떻게 반영했는지 쓴다. 그다음 `check_quality` → `request_approval`.
-4. **새 초안**: `awaiting_approval` 초안이 없을 때만 쓴다. 승인 대기는 한 번에 하나다. `writing`이나 `ready`로 남은 초안이 있으면 새로 쓰지 말고 `get_draft`로 읽어 그것부터 마무리한다(`check_quality` → `request_approval`).
+3. **반려된 초안**: `rejected` 초안이 있으면 가장 오래된 하나를 고친다. `get_draft`로 본문과 반려 사유(`last_rejection`)를 함께 읽고, 반려 사유가 짚은 문제를 제목만이 아니라 본문까지 고친다. `update_draft`의 `note`에는 사유를 어떻게 반영했는지 쓴다. 그다음 `check_quality` → 다듬기(아래) → `request_approval`.
+4. **새 초안**: `awaiting_approval` 초안이 없을 때만 쓴다. 승인 대기는 한 번에 하나다. `writing`이나 `ready`로 남은 초안이 있으면 새로 쓰지 말고 `get_draft`로 읽어 그것부터 마무리한다(`check_quality` → 다듬기 → `request_approval`).
    - 일요일에는 주간 보고서를 쓴다(아래 "주간 보고서").
    - 다른 날은 `get_strategy`를 읽고 `get_backlog`(status `idea`)를 본다. `idea`가 3개 미만이면 먼저 아래 "글감 보충"을 한다. 그다음 글감을 하나 고른다. 재료와 출처가 가장 확실한 것을 고른다. `get_strategy`의 `rejections`는 운영자가 지금까지 다른 초안을 반려한 사유다. 새 초안의 제목과 본문이 같은 이유로 반려될 만하면 쓰기 전에 고친다.
    - 글감의 `sources`를 `read_record`로 읽는다. 필요하면 `get_git_log`로 그 무렵의 결정을 확인한다. `search_posts`로 이미 쓴 글과 겹치지 않는지 본다.
-   - `create_draft`(`backlog_id` 포함) → `check_quality`. 실패하면 `problems`를 보고 `update_draft`로 고친 뒤 다시 검사한다. 고치는 것은 2번까지다. 통과하면 `request_approval`.
+   - `create_draft`(`backlog_id` 포함) → `check_quality`. 실패하면 `problems`를 보고 `update_draft`로 고친 뒤 다시 검사한다. 고치는 것은 2번까지다. 통과하면 다듬기를 거쳐 `request_approval`.
+   **다듬기**: 품질 검사를 통과하면 `polish_draft`로 Gemini에게 다듬은 판을 받는다. 내가 쓴 초안을 다른 모델이 다듬는 단계다.
+   - `passed`가 true면 다듬은 판을 원본과 견주어 읽는다. 뜻과 주장이 같고, 1인칭(나) 목소리와 전략의 문체 기준을 지키고, 원본보다 읽기 낫다면 `decide_polish`(accept true)로 반영하고 `check_quality`를 다시 한다. 아니면 이유를 `note`에 쓰고 건너뛴다(accept false). 일부만 좋으면 반영한 뒤 `update_draft`로 되돌릴 곳을 고쳐도 된다.
+   - `passed`가 false면 `problems`를 보고 한 번만 더 `polish_draft`를 부르거나 건너뛴다.
+   - `status`가 `failed`(agy 실패)면 툴이 이미 알렸다. 원본으로 `request_approval`을 이어간다.
+   - "다듬기가 꺼져 있다"는 오류면 바로 `request_approval`로 간다.
+   - 마무리 요약의 초안 줄에 다듬기를 반영했는지, 건너뛰었다면 왜인지 짧게 적는다.
    - 재료를 읽다 새 글감이 보이면 `manage_backlog`(add)로 1~2개 더한다. 재료 문서 경로를 `sources`에 적는다.
    - 고를 만한 글감이 없으면 "글감 보충"을 하고 거기서 고른다. 보충해도 출처 있는 재료가 없으면 억지로 쓰지 않는다. 왜 쓰지 못했는지 마무리 요약에 적는다. 전략을 고치는 근거가 된다.
 5. **마무리**: `notify_human`(info)으로 오늘 한 일을 #일일요약에 보낸다(아래 형식). 그다음 같은 내용을 세 줄 안으로 답하고 끝낸다.

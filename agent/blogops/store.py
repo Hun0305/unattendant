@@ -293,6 +293,16 @@ class Store:
             _write_json(self._dir(draft_id) / "meta.json", meta)
         return record
 
+    def record_polish(self, draft_id: str, entry: dict) -> None:
+        # 다듬기 시도와 결정 (polish.py). 내용(해시)은 바꾸지 않는다
+        with self._lock():
+            meta = self.meta(draft_id)
+            meta.setdefault("polish", []).append(entry)
+            _write_json(self._dir(draft_id) / "meta.json", meta)
+
+    def draft_dir(self, draft_id: str) -> Path:
+        return self._dir(draft_id)
+
     def consecutive_quality_failures(self, draft_id: str) -> int:
         # 마지막 통과 이후 실패한 서로 다른 버전(해시) 수. 같은 내용을 다시 검사해도 늘지 않는다
         failed = set()
