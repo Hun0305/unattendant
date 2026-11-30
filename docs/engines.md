@@ -72,7 +72,7 @@ run-cycle.sh --engine antigravity --model gemini-4-argon-medium   (한 번만 �
 ```
 
 - **엔진마다 세 가지를 따로 둔다**: 실행 명령(`command`), 넘길 환경변수(`env`), 결과 파싱(`summarize`). 나머지(잠금, 25분 제한, 동기화, 툴 호출 집계, 실패 알림, `--show`)는 공통이다.
-- **엔진별 기본 모델**: claude는 `claude-sonnet-5-5`(지금 그대로), antigravity는 `gemini-4-argon-medium`(추천. `high`는 쿼터를 빨리 쓴다). `HUNINN_MODEL`, `--model`로 바꾼다.
+- **엔진별 기본 모델**: claude는 `claude-opus-5-5`, effort `high`(2026-12-01 바꿈, 8절. 그 전은 `claude-sonnet-5-5`·effort 미지정), antigravity는 `gemini-4-argon-medium`(추천. `high`는 쿼터를 빨리 쓴다). `HUNINN_MODEL`, `--model`로 바꾼다.
 - **기록 필드** (`logs/cycles.jsonl`)
 
 | 필드 | claude | antigravity |
@@ -195,6 +195,16 @@ Claude Code에서 두 겹(settings.json + 실행 옵션)으로 막던 것을 agy
 - **글에 모델을 밝힐지**: 모든 글에 AI 작성을 표시한다(architecture.md). 어떤 모델이 썼는지까지 글 하단이나 발행 커밋 본문에 적을지 정한다. 추천은 커밋 본문에만 적는 것이다(운영 레포가 공개라 추적은 된다).
 - **effort**: Argon `medium`으로 시작한다. Claude는 지금 effort를 지정하지 않는다(기본값). 비교가 공정하려면 Claude 쪽 effort도 기록한다.
 - **같은 하네스 비교**: agy에는 Claude Sonnet 5.5도 있어서 "같은 도구, 다른 모델" 비교도 할 수 있다. Google 쿼터를 쓰므로 2단계에서 필요할 때만 한다.
+
+## 8. 글쓰기 Opus + Gemini Carbon 다듬기 (2026-12-01 결정)
+
+엔진 비교(5절)와 별개로, 운영자가 사이클 구성을 바꿨다.
+
+- **사이클 모델**: `claude-opus-5-5`, effort `high` (`cycle.py`의 `DEFAULT_MODEL`·`DEFAULT_EFFORT`, `HUNINN_MODEL`·`HUNINN_EFFORT`·`--effort`로 바꾼다). `cycles.jsonl`에 `effort`를 남긴다. Opus는 Sonnet보다 구독 사용량을 더 쓰므로 사이클 비용(추정)과 한도 경고를 1~2주 지켜본다
+- **다듬기**: Claude가 쓴 한국어 초안을 agy의 `gemini-4-carbon-medium`이 다듬는다. blogops 툴(`polish_draft`, `decide_polish`)로 두고, 반영 여부는 Claude가 정한다. 설계는 [blogops.md](blogops.md) 14절
+- **agy는 사이클 엔진이 아니라 글 변환기로만 쓴다**: blogops 툴을 주지 않고 빈 폴더, 비밀값 없는 환경으로 돌린다. 그래도 agy 기본 도구(셸·파일)가 꺼지는지는 6절 T3·T4로 확인해야 한다
+- **켜는 순서**: P2(로그인) → T1·T2·T3·T4·T7·T8 → `huninn.env`에 `BLOGOPS_POLISH=agy` → 다음 사이클 결과(`polish_draft` 로그, #긴급 실패 알림)를 본다. 그 전까지 다듬기는 꺼져 있고 사이클은 Opus로만 돈다
+- **쿼터**: 다듬기는 초안 하나에 1~2회 호출이라 사이클 엔진보다 훨씬 적게 쓴다. 쿼터에 걸리면 `failed`로 남고 원본으로 간다(T12)
 
 ## 출처
 

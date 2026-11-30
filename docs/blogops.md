@@ -27,7 +27,7 @@ blogops가 강제하는 한도:
 | 사이클 실행 시간·메모리 | 30분, `MemoryMax` | systemd가 강제한다 |
 | 반려·접기 직후 임시 실행 | 하루 5회 (KST) | 반려 → 재작성 → 반려가 되풀이되며 구독 한도를 쓰는 일을 막는다 (12절) |
 
-## 2. 툴 (Phase 1, 21개)
+## 2. 툴 (Phase 1, 23개)
 
 | 영역 | 툴 | 입력 | 하는 일 | 권한 |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,9 @@ blogops가 강제하는 한도:
 | 초안 | `list_drafts` | 없음 | 초안과 상태 | read |
 | 초안 | `get_draft` | 초안 ID | 언어별 제목·요약·태그·본문, 출처, 그림 파일, 상태, 마지막 품질 검사와 반려 사유. 반려된 초안을 고치기 전에 읽는다 (2026-10-27 추가) | read |
 | 초안 | `check_quality` | 초안 ID | 통과 여부, 문제 목록 (6절) | read |
-| 승인 | `request_approval` | 초안 ID | 초안 미리보기를 빌드하고, #승인에 요약, 미리보기 링크, 승인·반려·접기 버튼을 보낸다 (11절). 미리보기를 못 만들어도 승인 요청은 간다 | write |
+| 초안 | `polish_draft` | 초안 ID | 한국어판 제목·요약·본문을 agy(Gemini)에 넘겨 다듬은 판을 받고 원본과 대조한다 (14절, 2026-12-01) | write |
+| 초안 | `decide_polish` | 초안 ID, 반영 여부, 이유 | 다듬은 판을 반영하거나 건너뛴다. 반영하면 품질 검사부터 다시 (14절) | write |
+| 승인 | `request_approval` | 초안 ID | 초안 미리보기를 빌드하고, #승인에 요약, 미리보기 링크, 승인·반려·접기 버튼을 보낸다 (11절). 미리보기를 못 만들어도 승인 요청은 간다. 다듬기를 켜 두면 다듬기 결정이 있어야 한다 (14절) | write |
 | 승인 | `get_approval_status` | 초안 ID | 상태(대기·승인·반려), 반려 사유 | read |
 | 발행 | `publish_post` | 초안 ID | 5절의 검사와 발행 | gated |
 | 발행 | `get_post` | 슬러그, 언어(기본 ko) | 발행된 글의 제목·요약·태그·본문·출처·그림 파일. 영어판을 쓰려고 한국어판을 읽는다 | read |
@@ -55,7 +57,7 @@ blogops가 강제하는 한도:
 
 - **승인과 반려는 툴이 아니다.** 사람만 쓰는 `review` 명령이다(4절). Huninn이 자기 글을 승인할 길이 없다.
 - **architecture.md의 21개 중 Phase 1에서 만들지 않는 것**: `update_strategy`(전략은 사람이 고치고 Huninn은 주간 보고서에서 제안한다), `get_site_stats`·`get_search_stats`·`get_trends`·실험 3개·`queue_naver_digest`(Phase 2), `unpublish_post`(사람이 직접 한다).
-- **새로 생기는 것**: `get_backlog`, `read_record`, `get_git_log`, `list_drafts`, `get_draft`, `update_draft`, `get_week_summary`, `get_post`, `add_english`. 이 설계가 확정되면 architecture.md 툴 표에 반영한다.
+- **새로 생기는 것**: `get_backlog`, `read_record`, `get_git_log`, `list_drafts`, `get_draft`, `update_draft`, `get_week_summary`, `get_post`, `add_english`, `polish_draft`, `decide_polish`. 이 설계가 확정되면 architecture.md 툴 표에 반영한다.
 
 ## 3. 파일
 
@@ -320,3 +322,26 @@ request_approval ─▶ Hugo로 초안을 포함한 사이트 전체를 빌드 �
 - 이를 위해 `read_record` 허용 목록에 `experiments/README.md`, `experiments/results/*/summary.csv`를 더했다(공개 레포의 결과 요약이다).
 
 **하지 않은 것**: 외부 RSS·API에서 글감을 가져오는 `get_trends`(todo.md)는 만들지 않았다. 이 블로그의 글감은 Huninn이 겪은 일이 먼저라서(전략 v2), 외부 소식은 소형 모델 출시 같은 실험 시리즈 신호가 필요해질 때 따로 정한다.
+
+## 14. 다른 모델로 다듬기 (2026-12-01)
+
+**결정 (운영자)**: 사이클(글쓰기 포함) 모델을 Sonnet 5.5에서 Opus 5.5, effort `high`로 바꾸고, Claude가 쓴 한국어 초안을 agy의 Gemini 4 Carbon이 다듬게 한다. 다듬기는 blogops 툴로 두고, 다듬은 판을 반영할지는 Huninn(Claude)이 읽고 정한다. 제목과 소제목 구성까지 바꿀 수 있다.
+
+**흐름**: `create_draft` → `check_quality`(통과) → `polish_draft` → `decide_polish`(반영이면 `check_quality` 다시) → `request_approval`
+
+- `polish_draft`: 한국어판 제목·요약·본문만 넘긴다(태그·출처·영어판은 그대로). 받은 판은 초안 폴더 `polish/`에 남기고 `meta.json`의 `polish`에 시도를 적는다. 같은 판은 2번까지만 넘긴다(쿼터).
+- **원본과 대조** (`polish.compare`): 본문 숫자(개수까지), 링크 주소, 코드 블록, 인라인 코드, 그림 단축 코드가 같아야 하고, 제목·요약에 원본에 없는 숫자가 생기면 안 된다. 본문 길이는 원본의 70~130%, 분량 한도 안. 어긋나면 `passed: false`이고 반영할 수 없다.
+- `decide_polish`: 반영(accept)하면 `update_draft`와 같은 경로로 고쳐지고 고친 이력 note에 "다듬기 반영(모델)"이 남는다. 건너뛰면 이유를 적는다.
+- **승인 요청 차단**: 다듬기를 켜 둔 동안 `request_approval`은 마지막 반려 뒤에 다듬기 결정(반영·건너뜀·agy 실패) 하나를 요구한다. 결정 뒤에 Huninn이 고친 것은 다시 다듬지 않아도 된다.
+- **agy 실패**(종료 코드, 출력 형식, 쿼터, 로그인 없음)는 `failed` 결정으로 남기고 #긴급(warn)으로 알린다. 원본으로 승인 요청을 이어간다. 다듬기 때문에 사이클이 멈추지 않게 한다.
+- **발행 기록**: 반영한 적이 있으면 receipt에 `polished_by`(모델)를 남긴다. 사이트의 발행 기록 화면(post-receipt.html)에 보이게 하는 것은 사이트 레포에서 따로 한다.
+
+**agy 실행** (`polish.command`, `polish.agy_env`)
+
+- `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 300s`
+- 환경변수는 `HOME`, `PATH`, `LANG`만 새로 만든다. 디스코드·Claude 토큰은 넘기지 않는다. blogops 툴(MCP)도 주지 않는다
+- 지시문: `ops/huninn/polish-prompt.md` (바꿔도 되는 것, 그대로 둘 것, 돌려줄 JSON)
+- 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-carbon-medium`). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
+- claude의 MCP 툴 제한을 6분으로 늘렸다(`MCP_TOOL_TIMEOUT`). agy를 기다리는 동안 툴이 끊기지 않게
+
+**켜기 전에 할 일** (docs/engines.md 6·8절): Huninn용 agy 로그인(P2), T1(설정 폴더 분리)·T2(출력 JSON 필드 이름, `polish.parse_output`이 맞는지)·T3·T4(셸·파일 차단, `--sandbox`로 충분한지)·T7(systemd 아래)·T8(자동 업데이트). 통과하면 `huninn.env`에 `BLOGOPS_POLISH=agy`를 넣는다.

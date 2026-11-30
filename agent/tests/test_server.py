@@ -12,7 +12,7 @@ try:
 except ImportError as e:  # 시스템 python3에는 mcp가 없다
     raise unittest.SkipTest(f"mcp가 없다 ({e}). agent/.venv/bin/python으로 돌린다")
 
-from blogops import backlog
+from blogops import backlog, polish
 from blogops.config import KST
 from helpers import good_body, make_env
 
@@ -20,7 +20,7 @@ from helpers import good_body, make_env
 TOOLS = {"get_system_health", "get_strategy", "get_backlog", "manage_backlog", "list_posts", "search_posts",
          "read_record", "get_git_log", "create_draft", "update_draft", "list_drafts", "get_draft", "check_quality",
          "request_approval", "get_approval_status", "publish_post", "get_post", "add_english", "request_indexing", "get_week_summary",
-         "notify_human"}
+         "notify_human", "polish_draft", "decide_polish"}
 SOURCE = {"title": "pre-commit.md", "url": "https://github.com/Hun0305/unattendant/blob/main/docs/pre-commit.md"}
 
 
@@ -75,6 +75,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((draft["status"], draft["last_rejection"]), ("writing", None))
         self.assertEqual(self.store.meta(draft_id)["model"], "claude-sonnet-5-5")
         self.assertFalse(server.get_draft(draft_id="20261008-nope")["ok"])
+
+    def test_polish_gate_before_approval(self):
+        draft_id = server.create_draft(slug="naming", series="ops-log", title="이름 짓기", description="요약",
+                                       tags=["meta"], body=good_body(), sources=[SOURCE])["draft_id"]
+        self.store.record_quality(draft_id, True, [])
+        with mock.patch.dict(os.environ, {"BLOGOPS_POLISH": "agy"}):
+            result = server.request_approval(draft_id=draft_id)
+            self.assertFalse(result["ok"])
+            self.assertIn("polish_draft", result["error"])
+            self.assertTrue(server.decide_polish(draft_id=draft_id, accept=False, note="원본이 낫다")["ok"])
+            self.assertEqual(polish.pending(self.store, draft_id), None)
+        with mock.patch.dict(os.environ, {"BLOGOPS_POLISH": ""}):
+            self.assertIn("꺼져", server.polish_draft(draft_id=draft_id)["error"])
 
     def test_strategy_carries_past_rejections(self):
         # 사이클마다 기억 없이 깨어나므로, 다른 초안에서 받은 반려 사유도 글을 쓰기 전에 보이게 한다

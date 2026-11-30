@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from . import backlog, frontmatter, log, records, status
+from . import backlog, frontmatter, log, polish, records, status
 from .config import Config, find_tool
 from .store import STATUS_LABELS, Store
 
@@ -111,6 +111,7 @@ def receipt(store: Store, draft_id: str, meta: dict) -> dict:
     record = {
         "cycle": os.environ.get("BLOGOPS_CYCLE_ID") or None,
         "model": meta.get("model"),
+        "polished_by": polish.polished_by(meta),
         "drafted": meta["created_at"],
         "quality_checks": len(meta.get("quality", [])),
         "rejections": sum(d["decision"] == "rejected" for d in decisions),

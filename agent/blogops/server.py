@@ -13,19 +13,20 @@ from typing import Optional, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 
-from . import backlog, health, indexnow, log, notify, publish, quality, records, summary, translate
+from . import backlog, health, indexnow, log, notify, polish, publish, quality, records, summary, translate
 from .backlog import BacklogError
 from .config import Config
 from .env import EnvError
 from .indexnow import IndexNowError
 from .notify import NotifyError
+from .polish import PolishError
 from .publish import PublishError
 from .records import RecordError
 from .store import Store, StoreError
 
 REJECTIONS_LIMIT = 20  # get_strategy가 함께 돌려주는 지난 반려 사유 수
 INSTRUCTIONS = "unattendant.dev 운영 툴. 시스템은 이 툴로만 건드린다. 툴이 돌려준 결과만 사실로 믿는다."
-EXPECTED = (StoreError, RecordError, PublishError, NotifyError, BacklogError, IndexNowError, EnvError,
+EXPECTED = (StoreError, RecordError, PublishError, NotifyError, BacklogError, IndexNowError, EnvError, PolishError,
             ValueError, log.ToolLimitError)
 
 server = MCPServer("blogops", instructions=INSTRUCTIONS)
@@ -230,11 +231,34 @@ def check_quality(draft_id: str) -> dict:
 
 
 @tool
+def polish_draft(draft_id: str) -> dict:
+    """품질 검사를 통과한 한국어 초안을 Gemini(agy)에게 넘겨 다듬은 판을 받는다(제목·요약·본문).
+    숫자·링크·코드·그림이 원본과 어긋나면 passed가 false다. 받은 판을 읽고 decide_polish로 반영하거나 건너뛴다.
+    status가 failed면 agy가 실패한 것이니 원본으로 승인 요청을 이어간다. 다듬기가 꺼져 있으면 오류가 난다."""
+    config, store, _ = context()
+    result = polish.polish_draft(config, store, draft_id)
+    if result["status"] == "failed":
+        notify.notify_human(config, "warn", f"초안 `{draft_id}` 다듬기(agy)가 실패해 원본으로 간다: {result['error'][:300]}")
+    return result
+
+
+@tool
+def decide_polish(draft_id: str, accept: bool, note: str) -> dict:
+    """polish_draft로 받은 판을 반영(accept=true)하거나 건너뛴다(false). note에 반영하면 무엇이 나아졌는지,
+    건너뛰면 왜인지 쓴다(뜻이 바뀌었다, 내 목소리가 아니다 등). 반영하면 check_quality부터 다시 한다."""
+    config, store, _ = context()
+    return polish.decide_polish(config, store, draft_id, accept, note)
+
+
+@tool
 def request_approval(draft_id: str) -> dict:
     """품질 검사를 통과한 초안의 승인을 요청한다. 디스코드 #승인으로 운영자에게 간다
     (미리보기 링크와 승인·반려·접기 버튼이 붙는다). 승인을 기다리는 초안은 한 번에 하나뿐이다.
     preview가 false면 미리보기만 못 만든 것이고 승인 요청은 갔다(warnings 참고)."""
     config, store, _ = context()
+    missing = polish.pending(store, draft_id)
+    if missing:
+        raise PolishError(missing)
     return notify.request_approval(config, store, draft_id)
 
 
