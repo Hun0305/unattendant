@@ -163,7 +163,7 @@ def create_draft(slug: str, series: str, title: str, description: str, tags: lis
                  sources: Optional[list[Source]] = None, backlog_id: Optional[str] = None,
                  en_title: str = "", en_description: str = "", en_tags: Optional[list[str]] = None,
                  en_body: str = "") -> dict:
-    """새 초안. slug는 영문 소문자·하이픈(주소가 된다), series는 ops-log 또는 weekly-report,
+    """새 초안. slug는 영문 소문자·하이픈(주소가 된다), series는 ops-log, weekly-report, pi-llm 중 하나,
     body는 마크다운 본문(# 제목 없이, 소제목은 ##부터). 숫자를 쓰면 sources에 출처를 단다.
     영어판이 필요하면(주간 보고서는 필수) en_*를 채운다. front matter와 date는 넣지 않는다."""
     config, store, _ = context()

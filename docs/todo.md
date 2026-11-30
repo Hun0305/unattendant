@@ -437,7 +437,9 @@ architecture.md "관측성과 포트폴리오 지표"의 지표를 실제로 계
 
 - [ ] `list_experiments`, `schedule_experiment`(템플릿 ID, 파라미터, 반복 주기), `get_experiment_result`(상태, CSV 경로, 요약 통계). 예약은 하루 상한을 둔다. Huninn은 실험이 끝나기를 기다리지 않고 다음 사이클에 결과를 읽는다
 - [ ] 품질 검사 확장 (architecture.md "사실 오류" 가드레일): 실험 시리즈 글은 실험 ID가 있어야 하고, 본문의 측정값(단위가 붙은 숫자)이 그 실험의 요약 통계와 맞아야 하며(반올림 허용), 원본 CSV 링크와 측정 조건이 있어야 한다
-- [ ] 시리즈 열기: `config.py`의 `CURRENT_SERIES`(지금 `ops-log`, `weekly-report`)에 `pi-llm`(비전이 준비되면 `pi-vision`)을 더하고, `state/strategy.md`의 Phase 2 절을 고친다
+- [ ] 시리즈 열기: `config.py`의 `CURRENT_SERIES`에 `pi-llm`(비전이 준비되면 `pi-vision`)을 더하고, `state/strategy.md`의 Phase 2 절을 고친다
+  - [x] `pi-llm` (2026-12-01, strategy 버전 5). 위 "품질 검사 확장"(측정값·CSV 대조)보다 먼저 열었으므로, 그 전까지는 Huninn이 직접 대조하고 운영자가 승인 때 확인한다
+  - [ ] `pi-vision`
 
 **첫 실험: 소형 LLM** (백로그 `llm-first-run`)
 
