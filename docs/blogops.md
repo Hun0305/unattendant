@@ -338,10 +338,10 @@ request_approval ─▶ Hugo로 초안을 포함한 사이트 전체를 빌드 �
 
 **agy 실행** (`polish.command`, `polish.agy_env`)
 
-- `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 300s`
+- `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 300s`, `--settings`로 모든 툴 deny(셸·파일·웹·MCP. `--sandbox`만으로는 막히지 않았다), `AGY_CLI_DISABLE_AUTO_UPDATE=1`
 - 환경변수는 `HOME`, `PATH`, `LANG`만 새로 만든다. 디스코드·Claude 토큰은 넘기지 않는다. blogops 툴(MCP)도 주지 않는다
 - 지시문: `ops/huninn/polish-prompt.md` (바꿔도 되는 것, 그대로 둘 것, 돌려줄 JSON)
 - 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-carbon-medium`). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
 - claude의 MCP 툴 제한을 6분으로 늘렸다(`MCP_TOOL_TIMEOUT`). agy를 기다리는 동안 툴이 끊기지 않게
 
-**켜기 전에 할 일** (docs/engines.md 6·8절): Huninn용 agy 로그인(P2), T1(설정 폴더 분리)·T2(출력 JSON 필드 이름, `polish.parse_output`이 맞는지)·T3·T4(셸·파일 차단, `--sandbox`로 충분한지)·T7(systemd 아래)·T8(자동 업데이트). 통과하면 `huninn.env`에 `BLOGOPS_POLISH=agy`를 넣는다.
+**켜기 전에 할 일** (docs/engines.md 6·8절): P2 로그인, T1·T2·T3·T4·T7은 2026-12-01에 통과했다(6절 시험 기록). 남은 것은 `huninn.env`에 `BLOGOPS_POLISH=agy`를 넣고 첫 사이클을 보는 것이다.

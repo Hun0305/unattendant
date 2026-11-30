@@ -99,7 +99,7 @@ Huninn이 Claude Code(`claude -p`)로 하루 한 번 돌며 글감 선정부터 
 - [x] 조사와 설계 문서 (2026-10-22): Gemini CLI는 AI Pro 로그인과 Argon을 지원하지 않아(2026-06-18 Antigravity CLI로 대체) agy로 간다 (engines.md 2절)
 - [ ] 사람이 먼저 할 일
   - [ ] P1 Claude 구독 토큰 재발급 → `huninn.env`
-  - [ ] P2 Huninn용 agy 로그인 (`HOME=~/.config/huninn/agy`, T1과 같이)
+  - [x] P2 Huninn용 agy 로그인 (`HOME=~/.config/huninn/agy`, T1과 같이) (2026-12-01)
   - [ ] P3 Google Developer Program 혜택 활성화 (월 $10 Cloud 크레딧, B안 대비)
   - [ ] P4 Antigravity AI credits 초과 사용 꺼짐 확인
 - [ ] 가드레일 시험 T1~T9 (blogops 연결 전). 하나라도 막히지 않으면 다음으로 가지 않는다. 특히 T1 설정 폴더 분리, T4 파일 읽기·쓰기 차단, T5 지시문 격리, T8 자동 업데이트
@@ -117,7 +117,8 @@ Huninn이 Claude Code(`claude -p`)로 하루 한 번 돌며 글감 선정부터 
 - [ ] Opus 글쓰기 + Gemini Carbon 다듬기 (2026-12-01 운영자 결정, engines.md 8절, blogops.md 14절)
   - [x] 사이클 모델 `claude-opus-5-5`, effort `high` (`cycle.py`, `cycles.jsonl`에 `effort`)
   - [x] `polish_draft`·`decide_polish` 툴, 원본 대조(숫자·링크·코드·그림·분량), 승인 요청 전 다듬기 결정 확인, receipt `polished_by`, `ops/huninn/polish-prompt.md`, 프롬프트 흐름. 테스트 224개 통과. 다듬기는 기본 꺼짐(`BLOGOPS_POLISH`)
-  - [ ] P2 로그인 → T1·T2(출력 필드 이름을 `polish.parse_output`과 대조)·T3·T4(`--sandbox`로 셸·파일이 막히는지)·T7·T8
+  - [x] P2 로그인 → T1·T2·T3·T4·T7·T8 (2026-12-01, engines.md 6절 시험 기록). `--sandbox`만으로는 셸 실행·비밀값 파일 읽기·작업 폴더 쓰기가 됐다 → `--settings`로 모든 툴 deny, 다시 시험해 모두 거부. systemd 제한 아래 56초·141MB. 자동 업데이트는 `AGY_CLI_DISABLE_AUTO_UPDATE=1`(효과는 아직 로그로 확인 못 함)
+  - [ ] agy 대화 기록 정리: 호출마다 0.5~0.7MB가 Huninn `HOME`에 쌓인다(T6). `agy conversations clean --older-than 14d -y`를 사이클 끝이나 타이머로
   - [ ] `huninn.env`에 `BLOGOPS_POLISH=agy` → 첫 사이클의 다듬기 로그와 반영 여부 확인
   - [ ] 사이트 발행 기록(post-receipt.html)에 `polished_by` 표시, 소개 페이지의 모델 설명(Sonnet → Opus, 다듬기) 갱신 (사이트 레포)
   - [ ] 1~2주 뒤 Opus 사이클 비용(추정)과 구독 한도 경고 확인
