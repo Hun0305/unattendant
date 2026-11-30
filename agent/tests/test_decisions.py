@@ -97,6 +97,36 @@ class DecisionsTest(unittest.TestCase):
         decision = decisions.reject(self.config, self.store, other, "그만", drop=True)
         self.assertIn("blocked로 바꾸지 못했다", decision.warnings[0])
 
+    def test_drop_keep_backlog_holds_only_the_draft(self):
+        draft_id = self.awaiting()
+        decision = decisions.reject(self.config, self.store, draft_id, "다른 판으로 대신한다", drop=True, keep_backlog=True)
+        self.assertEqual((decision.kind, decision.backlog_kept, decision.warnings), ("dropped", True, ()))
+        self.assertEqual(self.store.status(draft_id), "held")
+        self.assertEqual(backlog.items(self.config, "idea")[0]["id"], "naming")  # 글감은 그대로
+        self.assertEqual(backlog.items(self.config, "blocked"), [])
+        record = self.decisions_in_log()[0]
+        self.assertTrue(record["backlog_kept"] and record["decision_recorded"])
+        self.assertIn("글감은 그대로 뒀다", decisions.next_step(decision))
+
+    def test_drop_keep_backlog_on_already_rejected_draft(self):
+        draft_id = self.awaiting()
+        decisions.reject(self.config, self.store, draft_id, "시리즈가 틀렸다")
+        decision = decisions.reject(self.config, self.store, draft_id, "다른 판으로 대신한다", drop=True, keep_backlog=True)
+        self.assertEqual(self.store.status(draft_id), "held")
+        self.assertEqual(len(self.store.decisions(draft_id)), 1)  # 반려 기록을 또 남기지 않는다
+        self.assertFalse(self.decisions_in_log()[-1]["decision_recorded"])
+        self.assertEqual(decision.reason, "다른 판으로 대신한다")
+        self.assertEqual(backlog.items(self.config, "blocked"), [])
+
+    def test_keep_backlog_needs_drop_and_held_draft_is_refused(self):
+        draft_id = self.awaiting()
+        with self.assertRaises(StoreError):
+            decisions.reject(self.config, self.store, draft_id, "x", keep_backlog=True)
+        self.assertEqual(self.store.status(draft_id), "awaiting_approval")
+        decisions.reject(self.config, self.store, draft_id, "그만", drop=True, keep_backlog=True)
+        with self.assertRaises(StoreError):  # 이미 보류된 초안은 다시 접지 않는다
+            decisions.reject(self.config, self.store, draft_id, "또", drop=True, keep_backlog=True)
+
     def test_stale_hash_changes_nothing(self):
         draft_id = self.awaiting()
         for call in (lambda: decisions.approve(self.config, self.store, draft_id, expect_hash="0" * 12),

@@ -45,6 +45,7 @@ ops/huninn/review receipts               # 발행 기록이 빠진 옛 글에 �
 ops/huninn/review approve <초안ID>
 ops/huninn/review reject <초안ID> "사유"
 ops/huninn/review reject <초안ID> "사유" --drop   # 글감을 접는다: 반려 + 보류 + 글감 blocked (둘 다 사이클을 바로 한 번 더 돌린다)
+ops/huninn/review reject <초안ID> "사유" --drop --keep-backlog   # 이 초안만 접고 글감은 그대로 (이미 반려된 초안도 된다)
 ops/huninn/review preview <초안ID>                # 승인 대기 초안의 미리보기 주소 (폰에서 읽기)
 ```
 
