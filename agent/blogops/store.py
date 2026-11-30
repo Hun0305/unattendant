@@ -37,6 +37,7 @@ STATUS_LABELS = {
     "rejected": "반려됨",
     "held": "보류",
     "published": "발행됨",
+    "unpublished": "내림",  # 운영자가 발행한 글을 내렸다 (unpublish.py). 다시 발행되지 않는다
 }
 
 
@@ -122,6 +123,8 @@ class Store:
 
     def status(self, draft_id: str) -> str:
         meta = self.meta(draft_id)
+        if meta.get("unpublished"):
+            return "unpublished"
         if meta.get("published"):
             return "published"
         if meta.get("held"):
@@ -355,6 +358,13 @@ class Store:
         with self._lock():
             meta = self.meta(draft_id)
             meta["published"] = record
+            _write_json(self._dir(draft_id) / "meta.json", meta)
+
+    def mark_unpublished(self, draft_id: str, record: dict) -> None:
+        # 운영자가 내렸다 (unpublish.py). published 기록은 그대로 두고 옆에 남긴다
+        with self._lock():
+            meta = self.meta(draft_id)
+            meta["unpublished"] = record
             _write_json(self._dir(draft_id) / "meta.json", meta)
 
     def passed_quality(self, draft_id: str) -> bool:

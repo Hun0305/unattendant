@@ -22,9 +22,9 @@ import sys
 from typing import Optional
 
 import discord
-from discord import ui
+from discord import app_commands, ui
 
-from . import buttons, decisions, env, log, preview
+from . import buttons, decisions, env, log, notify, pause, preview, unpublish
 from .config import Config
 from .env import EnvError
 from .store import Store, StoreError
@@ -72,6 +72,37 @@ class ReasonModal(ui.Modal):
         await self.bot.report_error(interaction, error)
 
 
+class UnpublishConfirm(ui.View):
+    """/unpublish 확인. 잘못 친 슬러그로 바로 내리지 않게 한 번 더 누르게 한다. 재시작하면 사라진다(다시 치면 된다)."""
+
+    def __init__(self, bot: "HuninnBot", slug: str, reason: str):
+        super().__init__(timeout=300)
+        self.bot, self.slug, self.reason = bot, slug, reason
+
+    @ui.button(label="내린다", style=discord.ButtonStyle.danger)
+    async def yes(self, interaction: discord.Interaction, button: ui.Button) -> None:
+        if not await self.bot._owner_only(interaction, "unpublish"):
+            return
+        try:
+            result = await asyncio.to_thread(unpublish.request, self.bot.config, self.slug, self.reason, "discord")
+        except unpublish.UnpublishError as e:
+            await interaction.response.edit_message(content=f"내릴 수 없다: {e}", view=None)
+            return
+        text = {"requested": f"`{self.slug}`를 내리는 중이다. 끝나면 #일일요약에 남는다 (사이클이 돌고 있으면 끝난 뒤).",
+                "busy": "앞선 내리기 요청을 처리하는 중이다. 끝난 뒤 다시 해라.",
+                "unwatched": "huninn-unpublish.path가 꺼져 있어 내릴 수 없다. Pi에서 "
+                             f"`review unpublish {self.slug} \"사유\"`로 내려라."}[result["status"]]
+        await interaction.response.edit_message(content=text, view=None)
+        self.stop()
+
+    @ui.button(label="취소", style=discord.ButtonStyle.secondary)
+    async def no(self, interaction: discord.Interaction, button: ui.Button) -> None:
+        if not await self.bot._owner_only(interaction, "unpublish"):
+            return
+        await interaction.response.edit_message(content="취소했다.", view=None)
+        self.stop()
+
+
 class HuninnBot(discord.Client):
     def __init__(self, config: Config, check_only: bool = False):
         super().__init__(intents=discord.Intents(guilds=True))  # 권한 인텐트 없이 버튼 클릭(interaction)만 받는다
@@ -80,9 +111,56 @@ class HuninnBot(discord.Client):
         self.owner_id = env.get(config, "DISCORD_OWNER_ID")
         self.check_only = check_only
         self._sweeper: Optional[asyncio.Task] = None
+        self.tree = app_commands.CommandTree(self)
+        self._synced = False
+
+    def _add_commands(self) -> None:
+        @self.tree.command(name="pause", description="발행을 멈춘다. 풀 때까지 Huninn은 글을 올리지 않는다")
+        @app_commands.describe(reason="멈추는 사유")
+        async def pause_cmd(interaction: discord.Interaction, reason: app_commands.Range[str, 2, REASON_MAX]):
+            if not await self._owner_only(interaction, "pause"):
+                return
+            record = await asyncio.to_thread(pause.pause, self.config, reason, "operator", "discord")
+            await interaction.response.send_message(f"⏸ 발행을 멈췄다 ({record['at']}). 풀기: /resume", ephemeral=True)
+
+        @self.tree.command(name="resume", description="발행 정지를 푼다")
+        async def resume_cmd(interaction: discord.Interaction):
+            if not await self._owner_only(interaction, "resume"):
+                return
+            result = await asyncio.to_thread(pause.resume, self.config, "operator", "discord")
+            text = "▶ 발행 정지를 풀었다." if result["removed"] else "정지 파일이 없었다."
+            if result["still_paused"]:
+                text += f"\n아직 멈춰 있다: {pause.describe(result['still_paused'])}. Pi의 huninn.env를 고쳐야 한다."
+            await interaction.response.send_message(text, ephemeral=True)
+
+        @self.tree.command(name="unpublish", description="발행한 글을 사이트에서 내린다. 사유는 커밋 메시지에 공개로 남는다")
+        @app_commands.describe(slug="글 주소의 슬러그 (/posts/<슬러그>/)", reason="내리는 사유 (공개)")
+        async def unpublish_cmd(interaction: discord.Interaction, slug: app_commands.Range[str, 1, 120],
+                                reason: app_commands.Range[str, 2, REASON_MAX]):
+            if not await self._owner_only(interaction, "unpublish"):
+                return
+            await interaction.response.send_message(
+                f"`{slug}`를 사이트에서 내릴까?\n사유(커밋 메시지에 공개): {reason}",
+                view=UnpublishConfirm(self, slug.strip(), reason), ephemeral=True)
+
+        @self.tree.error
+        async def on_tree_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+            await self.report_error(interaction, error)
+
+    async def _sync_commands(self) -> None:
+        # 전역 등록은 퍼지는 데 오래 걸려서, #일일요약 채널이 있는 서버에만 바로 등록한다
+        if self._synced:
+            return
+        channel_id = int(env.get(self.config, notify.CHANNEL_KEYS["daily"]))
+        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+        self.tree.copy_global_to(guild=channel.guild)
+        await self.tree.sync(guild=channel.guild)
+        self._synced = True
+        _log.info("슬래시 명령을 등록했다: %s", channel.guild)
 
     async def setup_hook(self) -> None:
         self.add_dynamic_items(ApprovalButton)
+        self._add_commands()
         if not self.check_only:
             self._sweeper = asyncio.create_task(self._sweep_previews())
 
@@ -93,6 +171,10 @@ class HuninnBot(discord.Client):
             await self.close()
             return
         await asyncio.to_thread(log.append, self.config, "bot_ready", "bot")
+        try:
+            await self._sync_commands()
+        except Exception:
+            _log.exception("슬래시 명령 등록 실패 (버튼은 그대로 동작한다)")
 
     async def _sweep_previews(self) -> None:
         # 결정이 나면 바로 지우지만, 재시작 등으로 남은 폴더를 가끔 훑는다

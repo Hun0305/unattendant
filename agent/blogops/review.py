@@ -9,8 +9,11 @@
     review reject <초안ID> "사유"  반려를 기록한다. 사유는 필수. --drop이면 글감을 접는다(반려 + 보류 + 글감 blocked)
                                   --drop --keep-backlog이면 이 초안만 접고 글감은 그대로 둔다 (이미 반려된 초안도 된다)
     review receipts               발행 기록(receipt)이 없는 발행 글의 기록을 남은 기록으로 만들어 보인다. 파일은 고치지 않는다
+    review pause "사유"            발행을 멈춘다. publish_post·add_english가 아무것도 올리지 않는다 (docs/phase2.md 3.5)
+    review resume                 발행 정지를 푼다
+    review unpublish <슬러그> "사유" [--yes]  발행한 글을 사이트에서 내린다. 사유는 커밋 메시지에 공개로 남는다
 
-디스코드 #승인의 버튼은 같은 기록을 남긴다 (blogops/decisions.py, bot.py).
+디스코드 #승인의 버튼은 같은 기록을 남긴다 (blogops/decisions.py, bot.py). 정지·내리기는 디스코드 /pause·/resume·/unpublish로도 된다.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ import difflib
 import json
 import sys
 
-from . import decisions, frontmatter, health, preview, publish, status
+from . import decisions, frontmatter, health, pause, preview, publish, status, unpublish
 from .config import Config
 from .store import STATUS_LABELS, Store, StoreError
 
@@ -27,7 +30,7 @@ from .store import STATUS_LABELS, Store, StoreError
 def _cmd_list(store: Store, args) -> None:
     drafts = store.list_drafts()
     if not args.all:
-        drafts = [d for d in drafts if d["status"] != "published"]
+        drafts = [d for d in drafts if d["status"] not in ("published", "unpublished")]
     if not drafts:
         print("초안이 없다." if args.all else "처리할 초안이 없다. (--all로 발행된 초안까지 볼 수 있다)")
         return
@@ -46,6 +49,8 @@ def _cmd_status(store: Store, args) -> None:
     else:
         print(f"사이클    마지막 {last['at']} 실패 ({last['failing_since']}부터 {last['fail_streak']}회 연속)")
         print("          원인: logs/cycles.jsonl의 마지막 줄 result·stderr")
+    paused = pause.state(config)
+    print(f"발행      {'멈춤: ' + pause.describe(paused) if paused else '열림'}")
     check = health.check(config, store)
     notices = [n for n in check["notices"] if not n.startswith("지난 사이클")]  # 위 사이클 줄과 같은 말
     for label, items in (("문제", check["problems"]), ("알림", notices)):
@@ -144,7 +149,7 @@ def _cmd_receipts(store: Store, args) -> None:
     found = 0
     for d in store.list_drafts():
         meta = store.meta(d["draft_id"])
-        if not meta.get("published"):
+        if not meta.get("published") or meta.get("unpublished"):
             continue
         slug = meta["published"]["url"].rstrip("/").rsplit("/", 1)[-1]
         path = store.config.site_dir / "content" / "posts" / slug / "index.ko.md"
@@ -163,6 +168,32 @@ def _cmd_receipts(store: Store, args) -> None:
     else:
         print(f"{found}편. 위 줄을 각 한국어판 front matter에 넣는다(영어판은 한국어판 기록을 쓴다). "
               "Pi 상태는 남아 있지 않아 빠진다.")
+
+
+def _cmd_pause(store: Store, args) -> None:
+    record = pause.pause(store.config, args.reason, via="cli")
+    print(f"발행을 멈췄다 ({record['at']}). 풀 때까지 Huninn은 발행·영어판을 올리지 않는다. 풀기: review resume")
+
+
+def _cmd_resume(store: Store, args) -> None:
+    result = pause.resume(store.config, via="cli")
+    print("발행 정지를 풀었다." if result["removed"] else "정지 파일이 없었다.")
+    if result["still_paused"]:
+        print(f"아직 멈춰 있다: {pause.describe(result['still_paused'])} (huninn.env의 {pause.ENV_KEY}를 지운다)")
+
+
+def _cmd_unpublish(store: Store, args) -> None:
+    if not args.yes:
+        answer = input(f"{args.slug}를 사이트에서 내린다. 사유는 커밋 메시지에 공개로 남는다. 계속할까? [y/N] ")
+        if answer.strip().lower() not in ("y", "yes"):
+            print("그만뒀다.")
+            return
+    result = unpublish.unpublish_post(store.config, store, args.slug, args.reason, via="cli")
+    print(f"내렸다: {result['title']} (커밋 {result['commit']})")
+    if result["draft_id"]:
+        print(f"초안 {result['draft_id']}은 '내림' 상태로 남고 다시 발행되지 않는다.")
+    for warning in result["warnings"]:
+        print(f"주의: {warning}", file=sys.stderr)
 
 
 def main(argv=None) -> int:
@@ -188,14 +219,22 @@ def main(argv=None) -> int:
     p.add_argument("--keep-backlog", action="store_true",
                    help="--drop과 같이: 이 초안만 접고 글감은 그대로 둔다. 같은 글감을 다른 초안이 이어 쓸 때")
     sub.add_parser("receipts", help="발행 기록이 빠진 발행 글의 기록 (보이기만 한다)")
+    p = sub.add_parser("pause", help="발행 멈추기 (사유 필수)")
+    p.add_argument("reason")
+    sub.add_parser("resume", help="발행 정지 풀기")
+    p = sub.add_parser("unpublish", help="발행한 글 내리기 (사유 필수, 커밋 메시지에 공개)")
+    p.add_argument("slug")
+    p.add_argument("reason")
+    p.add_argument("--yes", action="store_true", help="묻지 않고 내린다")
     args = parser.parse_args(argv)
 
     store = Store(Config.from_env())
     handler = {"status": _cmd_status, "list": _cmd_list, "show": _cmd_show, "diff": _cmd_diff, "preview": _cmd_preview,
-               "approve": _cmd_approve, "reject": _cmd_reject, "receipts": _cmd_receipts}[args.command]
+               "approve": _cmd_approve, "reject": _cmd_reject, "receipts": _cmd_receipts,
+               "pause": _cmd_pause, "resume": _cmd_resume, "unpublish": _cmd_unpublish}[args.command]
     try:
         handler(store, args)
-    except (StoreError, preview.PreviewError) as e:
+    except (StoreError, preview.PreviewError, unpublish.UnpublishError, ValueError) as e:
         print(f"review: {e}", file=sys.stderr)
         return 1
     return 0

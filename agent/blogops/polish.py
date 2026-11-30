@@ -307,7 +307,7 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
     if not enabled(config):
         raise PolishError("다듬기가 꺼져 있다 (BLOGOPS_POLISH). 바로 품질 검사와 승인 요청으로 간다")
     status = store.status(draft_id)
-    if status in ("awaiting_approval", "approved", "held", "published"):
+    if status in ("awaiting_approval", "approved", "held", "published", "unpublished"):
         raise PolishError(f"다듬을 수 없는 상태다: {status}")
     current = store.content_hash(draft_id)
     if gate(store, draft_id) is None:

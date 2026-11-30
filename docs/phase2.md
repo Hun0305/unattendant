@@ -201,14 +201,16 @@ Huninn이 부르는 외부 서비스를 모두 한 장부에 적는다. 돈이 �
 
 `veto`·`off`를 켜기 전에 만든다.
 
-- **내리기** (`review unpublish <슬러그> "<사유>"`, 디스코드 #일일요약 발행 알림의 [내리기] 버튼, 운영자 ID만): 사이트 레포에서 글 폴더를 지우는 커밋(`content(human): ... 내림`, 사유 포함), 다시 빌드, IndexNow 삭제 알림. 초안과 발행 기록은 남긴다. architecture.md대로 Huninn에게는 이 툴을 주지 않는다
+- **내리기** (`review unpublish <슬러그> "<사유>"`, 디스코드 `/unpublish 슬러그 사유` → [내린다], 운영자 ID만): 사이트 레포에서 글 폴더를 지우는 커밋(운영자 이름, `content(human): ... 내림`, 사유 포함), 실제 빌드(실패하면 되돌림), push, 공개 주소 404 확인, IndexNow 알림, #일일요약. 초안 기록에 `unpublished`를 남겨 상태가 "내림"이 되고 다시 발행되지 않는다. 글감은 `blocked`. 초안과 발행 기록은 남긴다. architecture.md대로 Huninn에게는 이 툴을 주지 않는다
+  - 봇은 사이트 레포에 쓸 수 없고(`ReadWritePaths`) 메모리 상한이 200M이라, 디스코드 요청은 `logs/.unpublish-request` 파일만 쓰고 `huninn-unpublish.path`가 사이클과 같은 제한의 서비스로 내린다(반려 직후 사이클과 같은 방식). 사이트 git 작업이 겹치지 않게 사이클 잠금을 함께 쓴다(셸은 바로 거절, 서비스는 25분까지 기다림)
+  - 발행 알림 메시지에 버튼을 붙이지 않고 슬래시 명령으로 했다. 버튼은 잘못 누르기 쉽고, 슬래시 명령은 사유를 같이 받는다
 - **자동 되돌림**: 아래 중 하나가 생기면 그 시리즈의 모드를 한 단계 내린다(`off` → `veto` → `required`). 모드 상태는 `state/approval-mode.json`에 두고 바뀔 때 #긴급과 운영 레포 커밋으로 남긴다
   - 사람이 `veto` 창에서 [반려]·[보류]를 눌렀다 (내용 사유)
   - 사람이 발행된 글을 내렸다
   - 같은 시리즈에서 자동 심사 불통과가 3회 연속
   - 공급자 상한·인증 오류로 다듬기나 심사를 못 했다 (이 경우는 그 초안만 보류, 모드는 그대로)
 - 모드를 올리는 것은 사람만 한다(설정 파일). 내려가는 것만 자동이다
-- **전체 정지**: `huninn.env`의 `BLOGOPS_PUBLISH_PAUSE=1`이면 모드와 상관없이 발행하지 않는다. 봇에 [발행 멈춤] 명령을 두면 폰에서도 된다
+- **전체 정지**: 정지 파일 `logs/.publish-pause`(`review pause "사유"`·`resume`, 디스코드 `/pause`·`/resume`) 또는 `huninn.env`의 `BLOGOPS_PUBLISH_PAUSE=1`이 있으면 모드와 상관없이 `publish_post`·`add_english`가 거부한다. Huninn은 다시 시도하지 않고 하루 요약에 적는다(`health_check` notices에도 나온다). 환경변수는 `resume`으로 풀리지 않는다
 
 ### 3.6 게이트 3 다시 정의
 
@@ -287,3 +289,10 @@ C2로 얻는 것(5분 캐시로 캐시 쓰기 비용 절감, Claude Code 시스�
   - `get_week_summary`에 `api_costs`(공급자별 호출·실패·정가·실제·가격 미등록)
   - 시험: 테스트 247개 통과(새로 18개). 매장 기록 사본으로 `check` 54건 불일치 0, `backfill` 사이클 65줄·다듬기 2줄(두 번째 실행 0줄), 초안별 비용 계산
   - 남은 것(머지 뒤): 매장에서 `python -m blogops.usage backfill`을 한 번 돌린다. 무료 API(디스코드, IndexNow) 호출 수, #일일요약 비용 한 줄, `status.json`·`get_system_health` 비용 필드는 2.7의 나머지로 뒤에 한다
+- [x] 4절 3단계 내리기와 전체 정지 (2026-12-01, `feat/unpublish-pause`)
+  - `agent/blogops/pause.py`(정지 파일·환경변수, `publish_post`·`add_english`가 가장 먼저 확인), `agent/blogops/unpublish.py`(내리기, 디스코드 요청 처리)
+  - `review pause`·`resume`·`unpublish`, `review status`에 발행 열림·멈춤. 봇 슬래시 명령 `/pause`·`/resume`·`/unpublish`(확인 버튼). `ops/systemd/huninn-unpublish.path`·`.service`
+  - `store.py`: 상태 `unpublished`("내림"), 다시 발행·다듬기 안 됨. 발행 기록(receipt)에 `approval: operator`(사후 거부·자동 발행과 구분할 자리)
+  - `health_check`에 정지 알림, `prompt.md`에 정지 오류 처리 한 줄
+  - 시험: 테스트 266개 통과(새로 19개). 가짜 사이트 레포로 내리기(빌드·커밋·push·기록·글감), 빌드 실패 되돌림, 사이클 잠금, push 실패 경고, 디스코드 요청 흐름(유닛 없음·중복·요청), 정지 중 발행·영어판 거부. 슬래시 명령 정의는 디스코드에 접속하지 않고 확인
+  - 남은 것(머지 뒤, 운영자 sudo): 유닛 설치와 봇 재시작(ops/README.md "글 내리기와 발행 정지"). 디스코드에서 `/pause`·`/resume` 한 번씩 확인. 자동 되돌림은 `veto` 모드와 함께 만든다

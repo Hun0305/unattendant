@@ -51,6 +51,7 @@ def _post_dir(config: Config, slug: str):
 
 def add_english(config: Config, slug: str, *, title: str, description: str, tags: list[str], body: str,
                 verify: Verify | None = None, scan=None) -> dict:
+    publish.ensure_not_paused(config)
     post = _post_dir(config, slug)
     ko_path, en_path = post / "index.ko.md", post / "index.en.md"
     if not ko_path.exists():

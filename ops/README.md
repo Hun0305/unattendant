@@ -27,6 +27,7 @@ Pi에서 블로그를 띄우는 데 필요한 설정과 설치 기록. 다른 �
 | `systemd/huninn-cycle.service` | Huninn 사이클 한 번 (매장의 `run-cycle.sh`, 30분 제한, 쓰기 가능한 곳 제한). 아래 "Huninn 타이머" |
 | `systemd/huninn-cycle.timer` | 위 서비스를 매일 14:00(KST)에 실행 |
 | `systemd/huninn-cycle-now.path` | 운영자가 반려·접기를 하면(`logs/.cycle-request`가 생기면) 위 서비스를 바로 시작한다. 아래 "반려·접기 직후 바로 쓰기" |
+| `systemd/huninn-unpublish.path`, `.service` | 디스코드 `/unpublish`로 글을 내린다(`logs/.unpublish-request`가 생기면 서비스가 내린다). 아래 "글 내리기와 발행 정지" |
 | `systemd/huninn-bot.service` | 디스코드 봇 상시 실행: #승인 메시지의 승인·반려·접기 버튼을 받는다. 아래 "Huninn 봇" |
 | `systemd/huninn-status.service` | Pi 상태(CPU 온도·메모리·디스크·가동 시간)를 `/run/huninn/status.json`(RAM)에 한 번 쓴다. 아래 "Pi 상태 파일" |
 | `systemd/huninn-status.timer` | 위 서비스를 5분마다, 부팅 1분 뒤에도 실행 |
@@ -365,6 +366,51 @@ systemctl list-timers huninn-cycle.timer            # 타이머는 그대로 다
 **2026-10-13 시험 (사용자 매니저의 임시 유닛, 같은 systemd 257)**: 요청 파일 1번 → 서비스 1번 실행 후 파일 삭제, 실행 중 요청 → 끝나자마자 1번 더, 실행 전 3번 연속 요청 → 1번만. 실제 `ondemand.request`로도 확인했다: 같은 경로를 지켜보면 `watcher_active` True, 다른 경로면 False, 파일 쓰기(임시 파일 → 이름 바꾸기)에도 유닛이 반응해 1.5초 안에 서비스가 시작됐고, 실행 중 두 번째 요청은 끝난 뒤 한 번 더 돌았다. 시험 유닛은 지웠다. 시스템 유닛 설치는 아직 하지 않았다.
 
 **운영 (2026-10-22 확인)**: 매장에 설치돼 있다(`huninn-cycle-now.path` enabled·active, 매장 `logs/.cycle-request`를 지켜본다). 첫 실제 사용은 2026-10-16: 디스코드 반려 14:18:30 → 사이클 14:18:31 시작, 14:20:14 → 14:20:14 시작. 두 번 다 제목을 고쳐 다시 승인을 요청했다.
+
+## 글 내리기와 발행 정지
+
+설계는 [phase2.md](../docs/phase2.md) 3.5. 둘 다 사람만 한다. Huninn의 툴로는 할 수 없다.
+
+**발행 정지**: 켜져 있으면 `publish_post`와 `add_english`가 아무것도 올리지 않고 "운영자가 발행을 멈춰 두었다" 오류를 돌려준다. Huninn은 다시 시도하지 않고 하루 요약에 적는다(`health_check`도 알린다). 승인·사후 거부·자동 어느 모드든 가장 먼저 본다.
+
+```bash
+~/unattendant/live/ops/huninn/review pause "사유"   # 또는 디스코드 /pause 사유
+~/unattendant/live/ops/huninn/review resume        # 또는 디스코드 /resume
+~/unattendant/live/ops/huninn/review status        # 첫 줄 "발행"에 열림·멈춤
+```
+
+정지는 `logs/.publish-pause` 파일이다(봇이 쓸 수 있는 곳). 파일과 상관없이 멈춰 두려면 `~/.config/huninn/huninn.env`에 `BLOGOPS_PUBLISH_PAUSE=1`을 넣는다. 이건 `resume`으로 풀리지 않는다.
+
+**내리기**: `content/posts/<슬러그>/`를 지우고 실제 빌드한 뒤 운영자 이름으로 `content(human): <제목> 내림` 커밋(사유는 본문에 공개)·push, 공개 주소가 404인지 확인한다. 초안 기록에 `unpublished`가 남아 상태가 "내림"이 되고 다시 발행되지 않는다. 글감은 `blocked`가 된다. IndexNow 키가 있으면 바뀐 주소를 알리고, #일일요약에 남긴다. 초안·승인 기록과 커밋 이력은 지우지 않는다.
+
+```bash
+~/unattendant/live/ops/huninn/review unpublish <슬러그> "사유"   # 확인을 묻는다. --yes로 건너뜀
+```
+
+셸에서 내릴 때 사이클이 돌고 있으면(사이클 잠금) 바로 거절한다. 끝난 뒤 다시 한다.
+
+디스코드 `/unpublish 슬러그 사유` → [내린다] 버튼. 봇은 사이트에 쓸 수 없어서(`ReadWritePaths`) 요청 파일만 쓰고, path 유닛이 사이클과 같은 제한의 서비스로 내린다. 사이클이 돌고 있으면 끝날 때까지(최대 25분) 기다린다. 실패하면 #긴급으로 알린다.
+
+설치 (sudo, 운영자가 실행):
+
+```bash
+cd ~/unattendant/live && git pull --ff-only
+sudo install -m 644 ops/systemd/huninn-unpublish.path ops/systemd/huninn-unpublish.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now huninn-unpublish.path
+sudo systemctl restart huninn-bot      # 슬래시 명령 /pause·/resume·/unpublish를 등록한다
+systemctl show huninn-unpublish.path -p ActiveState -p Paths
+journalctl -u huninn-bot -n 20 --no-pager | grep 슬래시   # "슬래시 명령을 등록했다"
+```
+
+| 설정 | 값 | 이유 |
+| --- | --- | --- |
+| `PathExists` | `~/unattendant/live/logs/.unpublish-request` | 봇이 쓸 수 있는 곳. 서비스가 읽자마자 지운다 |
+| `TriggerLimit` | 1시간에 5번 | 요청 파일이 지워지지 않는 고장이 나도 계속 돌지 않게 한다 |
+| 서비스 제한 | `MemoryMax=1G`, 쓰기는 매장과 `~/.cache`만 | Hugo 빌드와 사이트 git을 한다. 사이클과 같은 제한 |
+| `TimeoutStartSec` | 35분 | 사이클 잠금을 25분까지 기다린 뒤 빌드·push |
+
+유닛이 꺼져 있으면 봇은 요청 파일을 쓰지 않고 "Pi에서 review unpublish로 내려라"라고 답한다. 슬래시 명령이 디스코드에 보이지 않으면 봇 초대 범위에 `applications.commands`가 있는지 본다(없으면 그 범위를 더해 다시 초대한다). 버튼은 영향이 없다.
 
 ## 인바운드 가드 (sudo)
 
