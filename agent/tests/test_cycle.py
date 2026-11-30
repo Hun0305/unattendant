@@ -80,6 +80,34 @@ class CycleTest(CycleBase):
         with self.assertRaises(cycle.CycleError):
             cycle.effort_setting("turbo")
 
+    def test_restarts_with_new_code_after_ops_pull(self):
+        class Restarted(Exception):
+            pass
+
+        def restart(pulled):
+            raise Restarted(pulled)
+        os.environ.pop("BLOGOPS_NO_PUBLISH")
+        with mock.patch.object(cycle.sync, "pull_all", return_value={"ops": True, "site": False}):
+            with self.assertRaises(Restarted) as caught:
+                cycle.run(self.config, transport=FakeTransport(), restart=restart)
+        self.assertEqual(caught.exception.args[0], {"ops": True, "site": False})
+        # 사이트만 바뀌었으면 코드가 같으니 그대로 간다
+        with mock.patch.object(cycle.sync, "pull_all", return_value={"ops": False, "site": True}), \
+                mock.patch.object(cycle.sync, "commit_state", return_value=None):
+            record = cycle.run(self.config, transport=FakeTransport(), restart=restart)
+        self.assertNotIn("restarted", record)
+
+    def test_restarted_process_does_not_pull_again(self):
+        os.environ.pop("BLOGOPS_NO_PUBLISH")
+        os.environ[cycle.PULLED_ENV] = json.dumps({"ops": True, "site": False})
+        with mock.patch.object(cycle.sync, "pull_all", side_effect=AssertionError("다시 받으면 안 된다")), \
+                mock.patch.object(cycle.sync, "commit_state", return_value="abc") as commit:
+            record = cycle.run(self.config, transport=FakeTransport(), restart=lambda p: self.fail("두 번 띄움"))
+        self.assertEqual((record["pulled"], record["restarted"], record["state_commit"]),
+                         ({"ops": True, "site": False}, True, "abc"))
+        commit.assert_called_once()
+        self.assertNotIn(cycle.PULLED_ENV, os.environ)  # claude에는 넘기지 않는다
+
     def test_success(self):
         t = FakeTransport()
         record = cycle.run(self.config, transport=t)
