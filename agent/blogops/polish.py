@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import log, quality
+from . import env, log, quality
 from .config import Config, find_tool
 from .store import Store, StoreError
 
@@ -63,12 +63,17 @@ class PolishError(Exception):
     pass
 
 
-def enabled() -> bool:
-    return os.environ.get("BLOGOPS_POLISH", "").strip().lower() == "agy"
+def _setting(config: Config, key: str) -> str:
+    # 프로세스 환경변수가 먼저, 없으면 huninn.env (env.py와 같은 순서). 사이클 유닛에는 EnvironmentFile이 없다
+    return (os.environ.get(key) or env.load(config).get(key) or "").strip()
 
 
-def model() -> str:
-    return os.environ.get("BLOGOPS_POLISH_MODEL") or DEFAULT_MODEL
+def enabled(config: Config) -> bool:
+    return _setting(config, "BLOGOPS_POLISH").lower() == "agy"
+
+
+def model(config: Config) -> str:
+    return _setting(config, "BLOGOPS_POLISH_MODEL") or DEFAULT_MODEL
 
 
 def agy_home() -> Path:
@@ -206,7 +211,7 @@ def _entries(store: Store, draft_id: str) -> list[dict]:
 
 
 def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[Runner] = None) -> dict:
-    if not enabled():
+    if not enabled(config):
         raise PolishError("다듬기가 꺼져 있다 (BLOGOPS_POLISH). 바로 품질 검사와 승인 요청으로 간다")
     status = store.status(draft_id)
     if status in ("awaiting_approval", "approved", "held", "published"):
@@ -218,7 +223,7 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
     ko = store.read(draft_id)["langs"].get("ko")
     if not ko:
         raise PolishError("한국어판이 없다")
-    polish_model = model()
+    polish_model = model(config)
     entry = {"at": store._ts(), "model": polish_model, "from_hash": current}
     try:
         home = agy_home()
@@ -275,7 +280,7 @@ def decide_polish(config: Config, store: Store, draft_id: str, accept: bool, not
         decided = {"status": "applied", "to_hash": store.content_hash(draft_id)}
     else:
         decided = {"status": "skipped"}
-    record = {"at": store._ts(), "model": last["model"] if last else model(),
+    record = {"at": store._ts(), "model": last["model"] if last else model(config),
               "from_hash": current, "note": note.strip(), **decided}
     store.record_polish(draft_id, record)
     log.append(config, "decide_polish", "huninn", draft_id=draft_id, accept=accept, note=note.strip())
@@ -286,7 +291,7 @@ def decide_polish(config: Config, store: Store, draft_id: str, accept: bool, not
 def pending(store: Store, draft_id: str) -> Optional[str]:
     """승인 요청 전에 다듬기 결정이 빠졌으면 그 이유. 다듬기가 꺼져 있거나 결정이 있으면 None.
     결정은 마지막 반려 뒤의 것만 센다(반려 뒤 고친 판은 다시 다듬는다). 결정 뒤에 Huninn이 고친 것은 괜찮다."""
-    if not enabled():
+    if not enabled(store.config):
         return None
     meta = store.meta(draft_id)
     rejections = [d["at"] for d in store.decisions(draft_id) if d["decision"] == "rejected"]

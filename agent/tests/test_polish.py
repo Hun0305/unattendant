@@ -130,6 +130,19 @@ class PolishTest(unittest.TestCase):
             with self.assertRaises(PolishError):
                 polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
 
+    def test_switch_is_read_from_env_file(self):
+        # 사이클 유닛에는 EnvironmentFile이 없어 huninn.env에 넣은 값도 읽어야 한다
+        env_file = Path(self.tmp.name) / "huninn.env"
+        env_file.write_text("BLOGOPS_POLISH=agy\nBLOGOPS_POLISH_MODEL=gemini-4-carbon-high\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"BLOGOPS_POLISH": "", "BLOGOPS_ENV_FILE": str(env_file)}):
+            os.environ.pop("BLOGOPS_POLISH")
+            self.assertTrue(polish.enabled(self.config))
+            self.assertEqual(polish.model(self.config), "gemini-4-carbon-high")
+            self.assertIsNotNone(polish.pending(self.store, self.draft_id))
+        with mock.patch.dict(os.environ, {"BLOGOPS_ENV_FILE": str(env_file) + ".none"}):
+            os.environ.pop("BLOGOPS_POLISH")
+            self.assertFalse(polish.enabled(self.config))
+
     def test_missing_agy_home_fails_softly(self):
         with mock.patch.dict(os.environ, {"HUNINN_HOME": str(Path(self.tmp.name) / "nowhere")}):
             result = polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
