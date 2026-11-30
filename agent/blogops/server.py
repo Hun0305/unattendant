@@ -232,22 +232,18 @@ def check_quality(draft_id: str) -> dict:
 
 @tool
 def polish_draft(draft_id: str) -> dict:
-    """품질 검사를 통과한 한국어 초안을 Gemini(agy)에게 넘겨 다듬은 판을 받는다(제목·요약·본문).
-    숫자·링크·코드·그림이 원본과 어긋나면 passed가 false다. 받은 판을 읽고 decide_polish로 반영하거나 건너뛴다.
-    status가 failed면 agy가 실패한 것이니 원본으로 승인 요청을 이어간다. 다듬기가 꺼져 있으면 오류가 난다."""
+    """품질 검사를 통과한 한국어 초안을 Gemini(agy)에게 넘겨 다듬고, 원본과 대조(숫자·링크·코드·그림·분량)를
+    통과하면 바로 반영한다(status applied, 반영 여부를 고르지 않는다). 반영하면 check_quality부터 다시 한다.
+    hold가 true면(agy 실패, 대조에 두 번 걸림) 승인을 요청하지 않고 다음 사이클로 넘긴다.
+    다듬기가 꺼져 있으면 오류가 나고, 그때는 바로 승인 요청으로 간다."""
     config, store, _ = context()
     result = polish.polish_draft(config, store, draft_id)
-    if result["status"] == "failed":
-        notify.notify_human(config, "warn", f"초안 `{draft_id}` 다듬기(agy)가 실패해 원본으로 간다: {result['error'][:300]}")
+    if result.get("hold"):
+        why = result.get("error") or " / ".join(result.get("problems") or [])
+        advice = result.get("advice") or "다음 사이클에 다시 한다"
+        notify.notify_human(config, "critical", f"초안 `{draft_id}` 다듬기(agy)가 안 돼 승인 요청을 보류했다. "
+                                                f"{advice}. 원인: {why[:300]}")
     return result
-
-
-@tool
-def decide_polish(draft_id: str, accept: bool, note: str) -> dict:
-    """polish_draft로 받은 판을 반영(accept=true)하거나 건너뛴다(false). note에 반영하면 무엇이 나아졌는지,
-    건너뛰면 왜인지 쓴다(뜻이 바뀌었다, 내 목소리가 아니다 등). 반영하면 check_quality부터 다시 한다."""
-    config, store, _ = context()
-    return polish.decide_polish(config, store, draft_id, accept, note)
 
 
 @tool
@@ -256,7 +252,7 @@ def request_approval(draft_id: str) -> dict:
     (미리보기 링크와 승인·반려·접기 버튼이 붙는다). 승인을 기다리는 초안은 한 번에 하나뿐이다.
     preview가 false면 미리보기만 못 만든 것이고 승인 요청은 갔다(warnings 참고)."""
     config, store, _ = context()
-    missing = polish.pending(store, draft_id)
+    missing = polish.gate(store, draft_id)
     if missing:
         raise PolishError(missing)
     return notify.request_approval(config, store, draft_id)

@@ -29,12 +29,12 @@
    - 다른 날은 `get_strategy`를 읽고 `get_backlog`(status `idea`)를 본다. `idea`가 3개 미만이면 먼저 아래 "글감 보충"을 한다. 그다음 글감을 하나 고른다. 재료와 출처가 가장 확실한 것을 고른다. `get_strategy`의 `rejections`는 운영자가 지금까지 다른 초안을 반려한 사유다. 새 초안의 제목과 본문이 같은 이유로 반려될 만하면 쓰기 전에 고친다.
    - 글감의 `sources`를 `read_record`로 읽는다. 필요하면 `get_git_log`로 그 무렵의 결정을 확인한다. `search_posts`로 이미 쓴 글과 겹치지 않는지 본다.
    - `create_draft`(`backlog_id` 포함) → `check_quality`. 실패하면 `problems`를 보고 `update_draft`로 고친 뒤 다시 검사한다. 고치는 것은 2번까지다. 통과하면 다듬기를 거쳐 `request_approval`.
-   **다듬기**: 품질 검사를 통과하면 `polish_draft`로 Gemini에게 다듬은 판을 받는다. 내가 쓴 초안을 다른 모델이 다듬는 단계다.
-   - `passed`가 true면 다듬은 판을 원본과 견주어 읽는다. 뜻과 주장이 같고, 1인칭(나) 목소리와 전략의 문체 기준을 지키고, 원본보다 읽기 낫다면 `decide_polish`(accept true)로 반영하고 `check_quality`를 다시 한다. 아니면 이유를 `note`에 쓰고 건너뛴다(accept false). 일부만 좋으면 반영한 뒤 `update_draft`로 되돌릴 곳을 고쳐도 된다.
-   - `passed`가 false면 `problems`를 보고 한 번만 더 `polish_draft`를 부르거나 건너뛴다.
-   - `status`가 `failed`(agy 실패)면 툴이 이미 알렸다. 원본으로 `request_approval`을 이어간다.
+   **다듬기**: 품질 검사를 통과하면 `polish_draft`를 부른다. Gemini(Carbon)가 다듬은 판이 원본과 대조(숫자·링크·코드·그림·분량)를 통과하면 툴이 바로 반영한다. 반영할지는 내가 고르지 않는다. 나가는 글은 언제나 Carbon이 마지막으로 다듬은 판이다.
+   - `status`가 `applied`면 `check_quality`를 다시 하고 `request_approval`로 간다. 다듬은 판은 고치지 않는다. 품질 검사에 걸려 `update_draft`로 고쳤다면 `polish_draft`를 다시 거친다(고친 판은 승인 요청이 막힌다).
+   - `status`가 `mismatch`(다듬은 판이 원본과 어긋남)나 `failed`(agy 실패)면 `hold`가 true다. 같은 판은 하루 한 번만 다듬는다.
+   - `hold`가 true면 툴이 #긴급으로 알렸다. 이 초안은 승인을 요청하지 않고 그대로 둔다. 다음 사이클에 다시 다듬는다. 새 초안도 쓰지 않는다.
    - "다듬기가 꺼져 있다"는 오류면 바로 `request_approval`로 간다.
-   - 마무리 요약의 초안 줄에 다듬기를 반영했는지, 건너뛰었다면 왜인지 짧게 적는다.
+   - 마무리 요약의 초안 줄에 다듬기 결과(반영, 보류와 그 이유)를 짧게 적는다. 반영했으면 `diff`에서 무엇이 바뀌었는지(제목, 새 문장 수) 한 줄로 적는다.
    - 재료를 읽다 새 글감이 보이면 `manage_backlog`(add)로 1~2개 더한다. 재료 문서 경로를 `sources`에 적는다.
    - 고를 만한 글감이 없으면 "글감 보충"을 하고 거기서 고른다. 보충해도 출처 있는 재료가 없으면 억지로 쓰지 않는다. 왜 쓰지 못했는지 마무리 요약에 적는다. 전략을 고치는 근거가 된다.
 5. **마무리**: `notify_human`(info)으로 오늘 한 일을 #일일요약에 보낸다(아래 형식). 그다음 같은 내용을 세 줄 안으로 답하고 끝낸다.
