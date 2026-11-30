@@ -30,6 +30,7 @@ Huninn이 시스템을 건드리는 통로인 blogops. 설계는 [docs/blogops.m
 | `blogops/status.py` | Pi 상태 파일 (docs/status.md): CPU 온도·메모리·디스크 여유·가동 시간을 읽어 `/run/huninn/status.json`(RAM)에 쓴다. 타이머(`huninn-status`)가 5분마다 한 번 돌리고, 사이트의 상태 띠와 통계 탭이 읽는다. 읽지 못한 값은 필드를 뺀다 |
 | `blogops/summary.py` | 주간 보고서 재료: 발행, 승인·반려와 사유, 품질 검사 첫 통과율, 보류, 사이클 수와 추정 비용 |
 | `blogops/polish.py` | 초안 다듬기 (docs/blogops.md 14절): 한국어판을 agy(Gemini)에 넘겨 다듬은 판을 받고, 숫자·링크·코드·그림을 원본과 대조한다. 반영·건너뜀 결정과 승인 요청 전 확인 |
+| `blogops/usage.py` | API 사용 장부 (docs/phase2.md 2절): 외부 API 호출마다 `logs/usage.jsonl`에 공급자·모델·용도·청구 방식·토큰·정가·실제 청구액을 남긴다. 가격은 `blogops/pricing.toml`(적용 시작일이 있는 가격표). 끝난 날의 집계를 `metrics/costs.csv`(공개)로 쓴다. 사람용: `python -m blogops.usage show\|check\|backfill\|csv\|drafts` |
 | `blogops/server.py` | MCP 서버(stdio). 툴 22개는 위 모듈을 부르기만 한다. 툴 오류는 `ok: false` 결과로 돌려주고, 호출마다 로그를 남긴다 |
 | `blogops/cycle.py` | 하루 사이클 실행: `claude -p`를 blogops 툴만 쥐여 돌리고 `logs/cycles.jsonl`에 기록, 실패하면 #긴급 |
 

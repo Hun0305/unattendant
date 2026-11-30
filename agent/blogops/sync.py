@@ -1,7 +1,7 @@
 """매장 동기화 (docs/blogops.md 7절). cycle.py가 사이클 앞뒤로 부른다.
 
 - pull_all: 사이클 시작에 두 레포를 git pull --ff-only로 받고, 사이트가 바뀌었으면 다시 빌드한다
-- commit_state: 사이클 끝에 Huninn이 바꾼 state/를 작성자 Huninn으로 운영 레포에 커밋·push한다.
+- commit_state: 사이클 끝에 Huninn이 바꾼 state/와 metrics/(공개 집계)를 작성자 Huninn으로 운영 레포에 커밋·push한다.
   push가 겹치면 rebase 후 한 번 더, 그래도 안 되면 SyncError (호출한 쪽이 #긴급으로 알린다)
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 from .config import Config
 from .publish import HUNINN_EMAIL, HUNINN_NAME, _real_build
 
-STATE_PATHS = ("state",)  # 비공개 하위 폴더(drafts, approvals)는 .gitignore가 빼 준다
+STATE_PATHS = ("state", "metrics")  # 비공개 하위 폴더(drafts, approvals)는 .gitignore가 빼 준다. metrics/는 docs/phase2.md 2.7
 
 
 class SyncError(Exception):
@@ -55,14 +55,15 @@ def pull_all(config: Config) -> dict:
 def commit_state(config: Config, cycle_id: str) -> str | None:
     """바뀐 state/가 없으면 None, 있으면 커밋 해시. push까지 못 하면 SyncError."""
     root = config.root
-    if not _git(root, "status", "--porcelain", "--", *STATE_PATHS).stdout.strip():
+    paths = [p for p in STATE_PATHS if (root / p).exists()]  # 없는 경로를 git add에 주면 실패한다
+    if not paths or not _git(root, "status", "--porcelain", "--", *paths).stdout.strip():
         return None
     message = (f"chore(agent): 사이클 {cycle_id}의 state 변경\n\n"
-               f"- state/ 아래 Huninn이 바꾼 파일 (백로그 등)\n\n"
+               f"- state/ 아래 Huninn이 바꾼 파일 (백로그 등), metrics/ 하루 집계 (API 비용)\n\n"
                f"왜: 다음 사이클의 git pull --ff-only가 막히지 않게 매장 상태를 운영 레포에 맞춘다\n"
                f"확인: 사이클 {cycle_id} 종료 시 자동 커밋\n")
-    for args, kw in ((("add", "--", *STATE_PATHS), {}),
-                     (("commit", "-q", "-F", "-", "--", *STATE_PATHS), {"author": True, "stdin": message})):
+    for args, kw in ((("add", "--", *paths), {}),
+                     (("commit", "-q", "-F", "-", "--", *paths), {"author": True, "stdin": message})):
         result = _git(root, *args, **kw)
         if result.returncode != 0:
             raise SyncError(f"state를 커밋하지 못했다 (git {args[0]}): {_out(result)}")

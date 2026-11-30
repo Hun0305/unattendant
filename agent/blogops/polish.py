@@ -20,11 +20,12 @@ import re
 import subprocess
 import difflib
 import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import env, log, quality
+from . import env, log, quality, usage
 from .config import Config, find_tool
 from .store import Store, StoreError
 
@@ -86,6 +87,14 @@ def agy_home() -> Path:
     # cycle.huninn_home()와 같은 곳 아래. 사람용 ~/.gemini는 쓰지 않는다 (docs/engines.md T1)
     base = Path(os.environ.get("HUNINN_HOME") or Path.home() / ".config" / "huninn")
     return base / "agy"
+
+
+def _ledger(config: Config, draft_id: str, polish_model: str, *, tokens: dict | None = None, ok: bool = True,
+            error_kind: str | None = None, ms: int | None = None) -> None:
+    """API 사용 장부 (docs/phase2.md 2절). agy는 Google AI Pro 구독 쿼터로 돈다"""
+    usage.record(config, provider="google", api="agy", purpose="polish", model=polish_model, billing="subscription",
+                 tokens=tokens, cycle=os.environ.get("BLOGOPS_CYCLE_ID"), draft_id=draft_id, ok=ok,
+                 error_kind=error_kind, ms=ms)
 
 
 # ── 대조 ─────────────────────────────────────────────
@@ -191,14 +200,14 @@ def parse_output(stdout: str) -> tuple[dict, dict]:
         raise PolishError(f"agy가 실패했다: status={status} {str(outer.get('error') or '')[:200]}".strip())
     if "title" in outer and "body" in outer:
         return outer, {}
-    usage = outer.get("usage") or {}
+    used = outer.get("usage") or {}
     for key in ("structured_output", "result", "response", "text", "output"):
         value = outer.get(key)
         if isinstance(value, dict) and "body" in value:
-            return value, usage
+            return value, used
         if isinstance(value, str) and value.strip():
             try:
-                return _json_text(value), usage
+                return _json_text(value), used
             except ValueError:
                 continue
     raise PolishError(f"agy 출력에서 다듬은 글을 찾지 못했다 (필드: {sorted(outer)})")
@@ -315,6 +324,7 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
         raise PolishError("한국어판이 없다")
     polish_model = model(config)
     entry = {"at": store._ts(), "model": polish_model, "from_hash": current}
+    started = time.monotonic()
     try:
         home = agy_home()
         if not home.is_dir():
@@ -324,24 +334,28 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
                                               Path(tmp), TIMEOUT + 30)
         if code != 0:
             raise PolishError(f"agy 종료 코드 {code}: {(err or out).strip()[-300:]}")
-        polished, usage = parse_output(out)
+        polished, usage_ = parse_output(out)
     except (PolishError, OSError) as e:
         kind = "timeout" if isinstance(e, PolishTimeout) else failure_kind(str(e))
         entry.update(status="failed", error=str(e), kind=kind, timed_out=kind == "timeout")
         store.record_polish(draft_id, entry)
         log.append(config, "polish_draft", "huninn", draft_id=draft_id, model=polish_model, status="failed",
                    kind=kind, error=str(e))
+        _ledger(config, draft_id, polish_model, ok=False, error_kind=kind,
+                ms=int((time.monotonic() - started) * 1000))
         return {"draft_id": draft_id, "status": "failed", "kind": kind, "error": str(e), "hold": True,
                 "advice": ADVICE[kind],
                 "next": "승인을 요청하지 않는다. 초안은 그대로 두고 다음 사이클에 다시 다듬는다. 요약에 실패 내용을 적는다"}
 
+    _ledger(config, draft_id, polish_model, tokens=usage.agy_tokens(usage_ if isinstance(usage_, dict) else {}),
+            ms=int((time.monotonic() - started) * 1000))
     polished = {k: str(polished.get(k) or "") for k in ("title", "description", "body", "changes")}
     problems = compare(ko, polished, config)
     changes = diff(ko, polished)
     path = store.draft_dir(draft_id) / POLISH_DIR / f"{current[:12]}-{len(_entries(store, draft_id)) + 1}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(polished, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    entry.update(passed=not problems, problems=problems, file=f"{POLISH_DIR}/{path.name}", usage=usage)
+    entry.update(passed=not problems, problems=problems, file=f"{POLISH_DIR}/{path.name}", usage=usage_)
     if problems:
         entry["status"] = "mismatch"
         store.record_polish(draft_id, entry)

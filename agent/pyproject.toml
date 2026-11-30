@@ -17,3 +17,6 @@ review = "blogops.review:main"
 
 [tool.setuptools]
 packages = ["blogops"]
+
+[tool.setuptools.package-data]
+blogops = ["pricing.toml"]  # usage.py가 읽는 가격표
