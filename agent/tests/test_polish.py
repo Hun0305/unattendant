@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -51,10 +52,12 @@ class PolishTest(unittest.TestCase):
         return {"title": "30건 중 5건이 무효였던 밤", "description": "다듬은 요약",
                 "body": BODY.replace("재 보니", "재어 보니"), "changes": "어미를 고쳤다", **change}
 
-    def test_proposal_then_accept(self):
+    def test_passed_version_is_applied_automatically(self):
         agy = FakeAgy(self.reply())
+        before = self.store.content_hash(self.draft_id)
+        self.assertIsNotNone(polish.gate(self.store, self.draft_id))  # 다듬기 전에는 승인 요청 불가
         result = polish.polish_draft(self.config, self.store, self.draft_id, runner=agy)
-        self.assertEqual((result["status"], result["passed"], result["problems"]), ("proposed", True, []))
+        self.assertEqual((result["status"], result["hold"]), ("applied", False))
         call = agy.calls[0]
         self.assertEqual(call["cmd"][call["cmd"].index("--model") + 1], polish.DEFAULT_MODEL)
         self.assertIn("--sandbox", call["cmd"])
@@ -65,48 +68,81 @@ class PolishTest(unittest.TestCase):
         self.assertEqual(call["env"]["HOME"], str(Path(os.environ["HUNINN_HOME"]) / "agy"))
         self.assertNotIn("DISCORD_BOT_TOKEN", call["env"])  # 비밀값은 넘기지 않는다
         self.assertEqual(call["files"], [])  # 빈 폴더에서 돈다
-        self.assertIsNotNone(polish.pending(self.store, self.draft_id))  # 아직 결정 전
 
-        before = self.store.content_hash(self.draft_id)
-        decided = polish.decide_polish(self.config, self.store, self.draft_id, True, "제목이 나아졌다")
-        self.assertEqual(decided["status"], "applied")
         self.assertNotEqual(self.store.content_hash(self.draft_id), before)
         self.assertEqual(self.store.read(self.draft_id)["langs"]["ko"]["title"], "30건 중 5건이 무효였던 밤")
         self.assertEqual(self.store.status(self.draft_id), "writing")  # 품질 검사부터 다시
-        self.assertIsNone(polish.pending(self.store, self.draft_id))
+        self.assertIsNone(polish.gate(self.store, self.draft_id))  # 반영한 판 그대로면 승인 요청 가능
         self.assertEqual(polish.polished_by(self.store.meta(self.draft_id)), polish.DEFAULT_MODEL)
         self.assertIn("다듬기 반영", self.store.meta(self.draft_id)["revisions"][-1]["note"])
+        with self.assertRaises(PolishError):  # 이미 반영한 판은 다시 보내지 않는다
+            polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
 
-    def test_changed_facts_are_flagged_and_cannot_be_applied(self):
+        # 반영 뒤 Claude가 고치면 다시 다듬어야 한다
+        self.store.update_draft(self.draft_id, note="품질 수정", ko={"description": "고친 요약"})
+        self.assertIsNotNone(polish.gate(self.store, self.draft_id))
+
+    def test_changed_facts_are_not_applied_and_hold_until_next_day(self):
         bad = self.reply(body=BODY.replace("5건", "6건").replace("https://example.org/a", "https://example.org/b"),
                          title="31건의 밤")
         result = polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(bad))
-        self.assertFalse(result["passed"])
+        self.assertEqual((result["status"], result["hold"]), ("mismatch", True))  # 하루 한 번이라 바로 보류
         joined = " / ".join(result["problems"])
         for expect in ("숫자가 원본과 다르다", "링크", "제목·요약에 원본에 없는 숫자"):
             self.assertIn(expect, joined)
-        with self.assertRaises(PolishError):
-            polish.decide_polish(self.config, self.store, self.draft_id, True, "그래도")
-        polish.decide_polish(self.config, self.store, self.draft_id, False, "숫자가 바뀌었다")
-        self.assertIsNone(polish.pending(self.store, self.draft_id))
         self.assertEqual(self.store.read(self.draft_id)["langs"]["ko"]["body"].strip(), BODY.strip())
+        self.assertIsNotNone(polish.gate(self.store, self.draft_id))
+        with self.assertRaises(PolishError):  # 오늘은 더 하지 않는다
+            polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
+        # 다음 날 사이클은 다시 한다
+        tomorrow = self.store._now() + timedelta(days=1)
+        with mock.patch.object(self.store, "_now", lambda: tomorrow):
+            self.assertEqual(polish.polish_draft(self.config, self.store, self.draft_id,
+                                                 runner=FakeAgy(self.reply()))["status"], "applied")
 
     def test_code_and_length_are_checked(self):
         result = polish.polish_draft(self.config, self.store, self.draft_id,
                                      runner=FakeAgy(self.reply(body=BODY.replace("`llama-bench`", "llama-bench"))))
         self.assertIn("인라인 코드", " ".join(result["problems"]))
+        self.store.update_draft(self.draft_id, note="고침", ko={"description": "새 요약"})  # 새 판은 다시 시도할 수 있다
         result = polish.polish_draft(self.config, self.store, self.draft_id,
                                      runner=FakeAgy(self.reply(body=BODY + BODY)))
         self.assertTrue(any("길이" in p for p in result["problems"]))
-        with self.assertRaises(PolishError):  # 같은 판은 두 번까지만 agy에 넘긴다
+
+    def test_diff_shows_only_truly_new_sentences(self):
+        added = "이 문장은 원본에 없던 새 주장이다."
+        body = BODY.replace("재 보니", "재어 보니") + "\n\n" + added
+        result = polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply(body=body)))
+        d = result["diff"]
+        self.assertEqual(d["title"], {"before": "벤치 무효", "after": "30건 중 5건이 무효였던 밤"})
+        self.assertEqual(d["body"]["added"], [added])  # 어미만 고친 문장은 added가 아니다
+        self.assertEqual(d["body"]["removed"], [])
+        self.assertEqual(d["body"]["unchanged"] + d["body"]["rewritten"], d["body"]["sentences_before"])
+
+    def test_agy_failure_holds_and_is_classified(self):
+        for n, (raw, kind) in enumerate((("Error: You are not logged into Antigravity.", "auth"),
+                                         ("RESOURCE_EXHAUSTED: quota exceeded", "quota"))):
+            self.store.update_draft(self.draft_id, note="판 바꾸기", ko={"description": f"요약 {n}"})
+            result = polish.polish_draft(self.config, self.store, self.draft_id,
+                                         runner=lambda c, e, w, t, raw=raw: (1, "", raw))
+            self.assertEqual((result["status"], result["kind"], result["hold"]), ("failed", kind, True))
+            self.assertIn("종료 코드 1", result["error"])
+        self.assertIn("로그인", polish.ADVICE["auth"])
+        self.assertIsNotNone(polish.gate(self.store, self.draft_id))  # 원본으로 승인을 요청하지 않는다
+        self.assertIsNone(polish.polished_by(self.store.meta(self.draft_id)))
+
+    def test_timeout_is_not_retried_the_same_day(self):
+        result = polish.polish_draft(self.config, self.store, self.draft_id,
+                                     runner=lambda cmd, env, cwd, timeout: (1, "", "print mode timeout exceeded"))
+        self.assertEqual((result["kind"], result["hold"]), ("timeout", True))
+        with self.assertRaises(PolishError):
             polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
 
-    def test_agy_failure_is_a_decision(self):
-        result = polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(code=1, raw="quota"))
-        self.assertEqual(result["status"], "failed")
-        self.assertIn("종료 코드 1", result["error"])
-        self.assertIsNone(polish.pending(self.store, self.draft_id))  # 원본으로 승인 요청을 이어간다
-        self.assertIsNone(polish.polished_by(self.store.meta(self.draft_id)))
+        def slow(cmd, env, cwd, timeout):
+            raise polish.PolishTimeout("agy가 570초 안에 끝나지 않았다")
+        self.store.update_draft(self.draft_id, note="고침", ko={"description": "새 요약"})
+        self.assertEqual(polish.polish_draft(self.config, self.store, self.draft_id, runner=slow)["kind"], "timeout")
+        self.assertTrue(polish._entries(self.store, self.draft_id)[-1]["timed_out"])
 
     def test_unknown_output_and_status_error(self):
         for raw in ("not json", json.dumps({"status": "ERROR", "error": "auth"}), json.dumps({"foo": 1})):
@@ -115,18 +151,9 @@ class PolishTest(unittest.TestCase):
         data, _ = polish.parse_output(json.dumps({"result": "```json\n" + json.dumps(self.reply()) + "\n```"}))
         self.assertEqual(data["description"], "다듬은 요약")
 
-    def test_edit_after_decision_does_not_need_new_polish_but_rejection_does(self):
-        polish.decide_polish(self.config, self.store, self.draft_id, False, "원본이 낫다")
-        self.store.update_draft(self.draft_id, note="오타", ko={"description": "고친 요약"})
-        self.assertIsNone(polish.pending(self.store, self.draft_id))
-        self.store.record_quality(self.draft_id, True, [])
-        self.store.record_approval_request(self.draft_id)
-        self.store.record_decision(self.draft_id, "rejected", reason="다시")
-        self.assertIsNotNone(polish.pending(self.store, self.draft_id))
-
     def test_disabled(self):
         with mock.patch.dict(os.environ, {"BLOGOPS_POLISH": ""}):
-            self.assertIsNone(polish.pending(self.store, self.draft_id))
+            self.assertIsNone(polish.gate(self.store, self.draft_id))
             with self.assertRaises(PolishError):
                 polish.polish_draft(self.config, self.store, self.draft_id, runner=FakeAgy(self.reply()))
 
@@ -138,7 +165,7 @@ class PolishTest(unittest.TestCase):
             os.environ.pop("BLOGOPS_POLISH")
             self.assertTrue(polish.enabled(self.config))
             self.assertEqual(polish.model(self.config), "gemini-4-carbon-high")
-            self.assertIsNotNone(polish.pending(self.store, self.draft_id))
+            self.assertIsNotNone(polish.gate(self.store, self.draft_id))
         with mock.patch.dict(os.environ, {"BLOGOPS_ENV_FILE": str(env_file) + ".none"}):
             os.environ.pop("BLOGOPS_POLISH")
             self.assertFalse(polish.enabled(self.config))

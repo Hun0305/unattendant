@@ -16,11 +16,11 @@ from blogops import backlog, polish
 from blogops.config import KST
 from helpers import good_body, make_env
 
-# docs/blogops.md 2절의 21개. 승인·반려는 툴이 아니다
+# docs/blogops.md 2절의 22개. 승인·반려는 툴이 아니다
 TOOLS = {"get_system_health", "get_strategy", "get_backlog", "manage_backlog", "list_posts", "search_posts",
          "read_record", "get_git_log", "create_draft", "update_draft", "list_drafts", "get_draft", "check_quality",
          "request_approval", "get_approval_status", "publish_post", "get_post", "add_english", "request_indexing", "get_week_summary",
-         "notify_human", "polish_draft", "decide_polish"}
+         "notify_human", "polish_draft"}
 SOURCE = {"title": "pre-commit.md", "url": "https://github.com/Hun0305/unattendant/blob/main/docs/pre-commit.md"}
 
 
@@ -84,8 +84,12 @@ class ServerTest(unittest.TestCase):
             result = server.request_approval(draft_id=draft_id)
             self.assertFalse(result["ok"])
             self.assertIn("polish_draft", result["error"])
-            self.assertTrue(server.decide_polish(draft_id=draft_id, accept=False, note="원본이 낫다")["ok"])
-            self.assertEqual(polish.pending(self.store, draft_id), None)
+            # 건너뛰는 길은 없다. Carbon이 반영한 판 그대로일 때만 통과한다
+            self.store.record_polish(draft_id, {"at": self.store._ts(), "model": "m", "status": "applied",
+                                                "from_hash": "x", "to_hash": self.store.content_hash(draft_id)})
+            self.assertIsNone(polish.gate(self.store, draft_id))
+            server.update_draft(draft_id=draft_id, note="반영 뒤 고침", description="고친 요약")
+            self.assertIsNotNone(polish.gate(self.store, draft_id))
         with mock.patch.dict(os.environ, {"BLOGOPS_POLISH": ""}):
             self.assertIn("꺼져", server.polish_draft(draft_id=draft_id)["error"])
 

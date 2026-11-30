@@ -1,12 +1,13 @@
 """초안 다듬기: Claude가 쓴 한국어 초안을 agy(Gemini)로 다듬는다 (docs/blogops.md 13절, docs/engines.md 8절).
 
-흐름 (한 초안에 대해)
+흐름 (한 초안에 대해. 2026-12-01 운영자 결정: 나가는 글은 언제나 Carbon이 마지막으로 다듬은 판이다)
 1. polish_draft: 한국어판 제목·요약·본문을 agy에 넘겨 다듬은 판을 받는다. 받은 판을 원본과 대조해
-   (숫자, 링크, 코드, 그림, 분량) 어긋나면 problems로 돌려준다. 받은 판은 초안 폴더 polish/에 남긴다.
-2. decide_polish: Huninn(Claude)이 받은 판을 읽고 반영(accept)하거나 사유를 달아 건너뛴다(skip).
-   반영하면 update_draft와 같은 경로로 고쳐지므로 품질 검사부터 다시 한다.
-3. 다듬기를 켜 둔 동안(BLOGOPS_POLISH=agy)에는 승인 요청 전에 이 결정(반영·건너뜀·agy 실패)이
-   마지막 반려 뒤에 하나는 있어야 한다. agy가 실패하면(쿼터·인증) 원본으로 승인을 요청할 수 있다.
+   (숫자, 링크, 코드, 그림, 분량) 통과하면 바로 반영한다(update_draft와 같은 경로, 품질 검사부터 다시).
+   Claude가 반영 여부를 고르지 않는다. 받은 판은 초안 폴더 polish/에 남긴다.
+2. 대조에 걸리거나 agy가 실패하면(시간 초과·인증·쿼터) 보류: 승인을 요청하지 않고 #긴급으로 알린 뒤
+   다음 사이클에 다시 한다. 같은 판은 하루 한 번만 agy에 넘긴다(high는 한 번에 최대 14분).
+3. 다듬기를 켜 둔 동안(BLOGOPS_POLISH=agy)에는 지금 판이 Carbon이 반영한 판 그대로여야 승인을 요청할 수 있다.
+   반영 뒤에 고치면(품질 검사 수정, 반려 반영) 다시 polish_draft를 거친다.
 
 agy는 글만 받아 글만 돌려주는 용도다. blogops 툴을 주지 않고, 빈 임시 폴더에서, Huninn 전용 HOME으로,
 비밀값이 없는 환경변수로 돌린다. 기본 도구를 끄는 방법은 docs/engines.md 6절 시험(T3·T4)으로 확인한다.
@@ -17,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import difflib
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -26,12 +28,12 @@ from . import env, log, quality
 from .config import Config, find_tool
 from .store import Store, StoreError
 
-DEFAULT_MODEL = "gemini-4-carbon-medium"  # BLOGOPS_POLISH_MODEL로 바꾼다 (agy models)
-TIMEOUT = 5 * 60  # agy --print-timeout. cycle.py의 MCP 툴 제한(6분)보다 짧다
-MAX_TRIES_PER_VERSION = 2  # 같은 판을 agy에 넘기는 횟수 (쿼터를 아낀다)
+DEFAULT_MODEL = "gemini-4-carbon-high"  # BLOGOPS_POLISH_MODEL로 바꾼다 (agy models)
+TIMEOUT = 14 * 60  # agy --print-timeout. cycle.py의 MCP 툴 제한(15분)보다 짧다.
+# 2026-12-01 본문 2,876자: medium 240초(thinking 16.5k), high 355초(thinking 30.5k). 본문 상한(6,000자)·high면 12분쯤이다
+MAX_TRIES_PER_VERSION = 1  # 같은 판을 하루(사이클)에 agy에 넘기는 횟수. high는 길어서 두 번이면 사이클 25분을 넘는다
 LENGTH_RANGE = (0.7, 1.3)  # 다듬은 본문 길이 / 원본 길이
 POLISH_DIR = "polish"  # 초안 폴더 아래. 하위 폴더라 해시·발행 복사에 들어가지 않는다
-DECIDED = ("applied", "skipped", "failed")
 
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 CODE_BLOCK_RE = re.compile(r"```.*?```", re.S)
@@ -60,6 +62,10 @@ Runner = Callable[[list[str], dict, Path, float], tuple[int, str, str]]
 
 
 class PolishError(Exception):
+    pass
+
+
+class PolishTimeout(PolishError):
     pass
 
 
@@ -155,7 +161,7 @@ def _run(cmd: list[str], env: dict, cwd: Path, timeout: float) -> tuple[int, str
         p = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout,
                            stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        raise PolishError(f"agy가 {int(timeout)}초 안에 끝나지 않았다") from None
+        raise PolishTimeout(f"agy가 {int(timeout)}초 안에 끝나지 않았다") from None
     return p.returncode, p.stdout, p.stderr
 
 
@@ -204,22 +210,104 @@ def build_prompt(config: Config, draft: dict) -> str:
     return f"{instructions}\n\n## 다듬을 초안 (JSON)\n\n{json.dumps(payload, ensure_ascii=False)}\n"
 
 
+# ── 차이 ─────────────────────────────────────────────
+# Claude가 반영 여부를 정할 때 "원본에 없던 문장"을 눈대중으로 찾다 틀린 일이 있었다(2026-12-01:
+# 원본 "한계" 절에 있던 문장을 추가됐다고 보고 건너뜀). 문장 단위 차이를 같이 돌려준다
+
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+SAME, CLOSE = 0.97, 0.5  # 이 비율 이상이면 같은 문장 / 고친 문장, 아래면 새 문장
+DIFF_LIMIT = 15  # 목록 하나에 담는 문장 수
+
+
+def _sentences(body: str) -> list[str]:
+    body = CODE_BLOCK_RE.sub(" ", body)
+    out = []
+    for part in SENTENCE_RE.split(body):
+        part = part.strip().lstrip("#->|* ").strip()
+        if len(part) >= 8 and not part.startswith("|"):
+            out.append(part)
+    return out
+
+
+def _best(sentence: str, pool: list[str]) -> float:
+    best = 0.0
+    for other in pool:
+        m = difflib.SequenceMatcher(None, sentence, other, autojunk=False)
+        if m.real_quick_ratio() <= best or m.quick_ratio() <= best:
+            continue
+        best = max(best, m.ratio())
+        if best >= SAME:
+            break
+    return best
+
+
+def diff(original: dict, polished: dict) -> dict:
+    """제목·요약의 전후와 본문 문장 단위 차이. added는 원본 어디에도 비슷한 문장이 없는 것이다."""
+    result: dict = {}
+    for key in ("title", "description"):
+        if (original.get(key) or "").strip() != (polished.get(key) or "").strip():
+            result[key] = {"before": original.get(key, ""), "after": polished.get(key, "")}
+    old, new = _sentences(original.get("body", "")), _sentences(polished.get("body", ""))
+    added, rewritten, same = [], 0, 0
+    for s in new:
+        r = _best(s, old)
+        if r >= SAME:
+            same += 1
+        elif r >= CLOSE:
+            rewritten += 1
+        else:
+            added.append(s)
+    removed = [s for s in old if _best(s, new) < CLOSE]
+    result["body"] = {"sentences_before": len(old), "sentences_after": len(new), "unchanged": same,
+                      "rewritten": rewritten, "added": added[:DIFF_LIMIT], "removed": removed[:DIFF_LIMIT]}
+    return result
+
+
 # ── 툴 ───────────────────────────────────────────────
 
 def _entries(store: Store, draft_id: str) -> list[dict]:
     return store.meta(draft_id).get("polish", [])
 
 
+def _today(store: Store) -> str:
+    return store._ts()[:10]
+
+
+def failure_kind(error: str) -> str:
+    low = error.lower()
+    if any(w in low for w in ("timeout", "timed out", "deadline", "초 안에 끝나지")):
+        return "timeout"
+    if any(w in low for w in ("not logged", "login", "authenticat", "unauthorized", "401", "credential",
+                              "invalid_grant", "token expired", "refresh token")):
+        return "auth"
+    if any(w in low for w in ("quota", "429", "resource_exhausted", "rate limit", "limit exceeded")):
+        return "quota"
+    return "other"
+
+
+ADVICE = {
+    "auth": "agy 로그인이 풀렸다. 운영자가 `HOME=~/.config/huninn/agy agy`로 다시 로그인해야 한다",
+    "quota": "Google 쿼터에 걸렸다. 다음 사이클에 다시 한다",
+    "timeout": "agy가 제한 시간 안에 끝나지 않았다. 다음 사이클에 다시 한다",
+    "other": "다음 사이클에 다시 한다. 되풀이되면 logs의 polish_draft 오류를 본다",
+}
+
+
 def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[Runner] = None) -> dict:
+    """다듬은 판을 받아 대조를 통과하면 바로 반영한다. 결과의 hold가 true면 오늘은 승인을 요청하지 않는다."""
     if not enabled(config):
         raise PolishError("다듬기가 꺼져 있다 (BLOGOPS_POLISH). 바로 품질 검사와 승인 요청으로 간다")
     status = store.status(draft_id)
     if status in ("awaiting_approval", "approved", "held", "published"):
         raise PolishError(f"다듬을 수 없는 상태다: {status}")
     current = store.content_hash(draft_id)
-    tries = sum(e.get("from_hash") == current for e in _entries(store, draft_id))
-    if tries >= MAX_TRIES_PER_VERSION:
-        raise PolishError(f"이 판은 이미 {tries}번 다듬기를 시도했다. decide_polish로 건너뛰고 원본으로 간다")
+    if gate(store, draft_id) is None:
+        raise PolishError("지금 판은 이미 Carbon이 다듬어 반영한 판이다. check_quality와 request_approval로 간다")
+    today = [e for e in _entries(store, draft_id) if e.get("from_hash") == current and e["at"][:10] == _today(store)]
+    if any(e.get("timed_out") for e in today):
+        raise PolishError("이 판은 오늘 다듬기가 시간 초과로 끝났다. 승인을 요청하지 않고 다음 사이클에 다시 한다")
+    if len(today) >= MAX_TRIES_PER_VERSION:
+        raise PolishError(f"이 판은 오늘 이미 다듬기를 시도해 실패했다({len(today)}번). 승인을 요청하지 않고 다음 사이클에 다시 한다")
     ko = store.read(draft_id)["langs"].get("ko")
     if not ko:
         raise PolishError("한국어판이 없다")
@@ -236,69 +324,53 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
             raise PolishError(f"agy 종료 코드 {code}: {(err or out).strip()[-300:]}")
         polished, usage = parse_output(out)
     except (PolishError, OSError) as e:
-        # agy 쪽 실패(쿼터·인증·형식)는 결정으로 남긴다. 원본으로 승인을 요청할 수 있다
-        entry.update(status="failed", error=str(e))
+        kind = "timeout" if isinstance(e, PolishTimeout) else failure_kind(str(e))
+        entry.update(status="failed", error=str(e), kind=kind, timed_out=kind == "timeout")
         store.record_polish(draft_id, entry)
         log.append(config, "polish_draft", "huninn", draft_id=draft_id, model=polish_model, status="failed",
-                   error=str(e))
-        return {"draft_id": draft_id, "status": "failed", "error": str(e),
-                "next": "agy가 실패했다. 원본 그대로 품질 검사와 승인 요청을 이어간다. 실패 내용을 요약에 적는다"}
+                   kind=kind, error=str(e))
+        return {"draft_id": draft_id, "status": "failed", "kind": kind, "error": str(e), "hold": True,
+                "advice": ADVICE[kind],
+                "next": "승인을 요청하지 않는다. 초안은 그대로 두고 다음 사이클에 다시 다듬는다. 요약에 실패 내용을 적는다"}
 
     polished = {k: str(polished.get(k) or "") for k in ("title", "description", "body", "changes")}
     problems = compare(ko, polished, config)
+    changes = diff(ko, polished)
     path = store.draft_dir(draft_id) / POLISH_DIR / f"{current[:12]}-{len(_entries(store, draft_id)) + 1}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(polished, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    entry.update(status="proposed", passed=not problems, problems=problems, file=f"{POLISH_DIR}/{path.name}",
-                 usage=usage)
+    entry.update(passed=not problems, problems=problems, file=f"{POLISH_DIR}/{path.name}", usage=usage)
+    if problems:
+        entry["status"] = "mismatch"
+        store.record_polish(draft_id, entry)
+        log.append(config, "polish_draft", "huninn", draft_id=draft_id, model=polish_model, status="mismatch",
+                   problems=problems)
+        hold = len(today) + 1 >= MAX_TRIES_PER_VERSION
+        return {"draft_id": draft_id, "status": "mismatch", "problems": problems, "hold": hold,
+                "next": ("다듬은 판이 원본과 어긋나 반영하지 않았다. " +
+                         ("오늘은 승인을 요청하지 않고 다음 사이클에 다시 한다" if hold else
+                          "polish_draft를 한 번 더 부른다"))}  # MAX_TRIES_PER_VERSION이 1이면 언제나 hold
+
+    store.update_draft(draft_id, note=f"다듬기 반영({polish_model}): {polished['changes'].strip()[:300] or '변경 설명 없음'}",
+                       ko={k: polished[k] for k in ("title", "description", "body")})
+    entry.update(status="applied", to_hash=store.content_hash(draft_id))
     store.record_polish(draft_id, entry)
-    log.append(config, "polish_draft", "huninn", draft_id=draft_id, model=polish_model, status="proposed",
-               passed=not problems, problems=problems)
-    return {"draft_id": draft_id, "status": "proposed", "model": polish_model, "passed": not problems,
-            "problems": problems, "changes": polished["changes"],
-            "polished": {k: polished[k] for k in ("title", "description", "body")},
-            "next": ("읽고 decide_polish로 반영하거나 사유를 달아 건너뛴다" if not problems else
-                     "원본과 어긋난 곳이 있어 그대로는 반영할 수 없다. 한 번 더 polish_draft를 부르거나 건너뛴다")}
+    log.append(config, "polish_draft", "huninn", draft_id=draft_id, model=polish_model, status="applied")
+    return {"draft_id": draft_id, "status": "applied", "model": polish_model, "changes": polished["changes"],
+            "diff": changes, "draft_status": store.status(draft_id), "hold": False,
+            "next": ("반영했다. check_quality → request_approval로 간다. 이 판을 고치지 않는다. "
+                     "품질 검사에 걸려 고치면 polish_draft를 다시 거친다")}
 
 
-def decide_polish(config: Config, store: Store, draft_id: str, accept: bool, note: str) -> dict:
-    if not (note or "").strip():
-        raise PolishError("note가 필요하다: 반영하면 무엇이 나아졌는지, 건너뛰면 왜인지")
-    entries = _entries(store, draft_id)
-    current = store.content_hash(draft_id)
-    last = entries[-1] if entries else None
-    if accept:
-        if not last or last.get("status") != "proposed":
-            raise PolishError("반영할 다듬은 판이 없다. polish_draft부터 부른다")
-        if last["from_hash"] != current:
-            raise PolishError("다듬은 뒤에 초안이 바뀌었다. polish_draft를 다시 부르거나 건너뛴다")
-        if not last.get("passed"):
-            raise PolishError("원본과 어긋난 다듬은 판은 반영하지 않는다: " + " / ".join(last.get("problems") or []))
-        polished = json.loads((store.draft_dir(draft_id) / last["file"]).read_text(encoding="utf-8"))
-        store.update_draft(draft_id, note=f"다듬기 반영({last['model']}): {note.strip()}",
-                           ko={k: polished[k] for k in ("title", "description", "body")})
-        decided = {"status": "applied", "to_hash": store.content_hash(draft_id)}
-    else:
-        decided = {"status": "skipped"}
-    record = {"at": store._ts(), "model": last["model"] if last else model(config),
-              "from_hash": current, "note": note.strip(), **decided}
-    store.record_polish(draft_id, record)
-    log.append(config, "decide_polish", "huninn", draft_id=draft_id, accept=accept, note=note.strip())
-    return {"draft_id": draft_id, "status": record["status"], "draft_status": store.status(draft_id),
-            "next": "check_quality부터 다시 한다" if accept else "원본 그대로 check_quality·request_approval로 간다"}
-
-
-def pending(store: Store, draft_id: str) -> Optional[str]:
-    """승인 요청 전에 다듬기 결정이 빠졌으면 그 이유. 다듬기가 꺼져 있거나 결정이 있으면 None.
-    결정은 마지막 반려 뒤의 것만 센다(반려 뒤 고친 판은 다시 다듬는다). 결정 뒤에 Huninn이 고친 것은 괜찮다."""
+def gate(store: Store, draft_id: str) -> Optional[str]:
+    """승인을 요청할 수 없으면 그 이유. 다듬기가 꺼져 있거나 지금 판이 Carbon이 반영한 판이면 None."""
     if not enabled(store.config):
         return None
-    meta = store.meta(draft_id)
-    rejections = [d["at"] for d in store.decisions(draft_id) if d["decision"] == "rejected"]
-    since = max(rejections) if rejections else ""
-    if any(e.get("status") in DECIDED and e["at"] >= since for e in meta.get("polish", [])):
+    current = store.content_hash(draft_id)
+    if any(e.get("status") == "applied" and e.get("to_hash") == current for e in _entries(store, draft_id)):
         return None
-    return "승인 요청 전에 polish_draft로 다듬고 decide_polish로 반영하거나 건너뛴다 (agy가 실패했으면 그대로 간다)"
+    return ("나가는 글은 Carbon이 마지막으로 다듬은 판이어야 한다. polish_draft를 부른다 "
+            "(반영 뒤에 고쳤다면 다시). 실패해 보류됐다면 승인을 요청하지 않는다")
 
 
 def polished_by(meta: dict) -> Optional[str]:

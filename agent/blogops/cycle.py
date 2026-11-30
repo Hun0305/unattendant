@@ -32,7 +32,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT = "high"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # blogops 툴 하나가 오래 걸릴 수 있다(polish_draft가 agy를 기다린다, 최대 polish.TIMEOUT). claude의 MCP 툴 제한을 그보다 길게 둔다
-MCP_TOOL_TIMEOUT_MS = 6 * 60 * 1000
+MCP_TOOL_TIMEOUT_MS = 15 * 60 * 1000
 TIMEOUT = 25 * 60  # systemd 제한(30분)보다 먼저 멈춰서 기록과 알림을 남긴다
 RESULT_MAX = 2000
 WEEKDAYS = "월화수목금토일"
