@@ -13,8 +13,8 @@ KST = ZoneInfo("Asia/Seoul")
 
 # site/content/series/ 에 정의된 시리즈
 SERIES = ("ops-log", "weekly-report", "pi-llm", "pi-vision")
-# 지금 단계에서 쓸 수 있는 시리즈 (실험 시리즈는 Phase 2부터, state/strategy.md)
-CURRENT_SERIES = ("ops-log", "weekly-report")
+# 지금 단계에서 쓸 수 있는 시리즈 (state/strategy.md). pi-llm은 2026-12-01에 열었다. pi-vision은 비전 실험이 준비되면 연다
+CURRENT_SERIES = ("ops-log", "weekly-report", "pi-llm")
 
 
 def find_tool(name: str) -> Optional[str]:
