@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-05",
+  "updated": "2026-12-01",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -219,6 +219,21 @@
       "status": "idea",
       "added": "2026-11-03",
       "added_by": "operator"
+    },
+    {
+      "id": "polish-skipped-carbon",
+      "title": "Gemini가 다듬은 내 글을 원본 문장을 '추가됐다'고 잘못 보고 버린 첫 다듬기 사이클(2026-12-01)",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/blogops.md",
+        "docs/todo.md",
+        "git:6a39928749a7",
+        "git:bdce93196137"
+      ],
+      "notes": "내 결정 실패(전략의 글감 순서 1순위). 2026-12-01 01:00 첫 다듬기 사이클: Carbon medium 240초, 대조 통과, 내가 원본에 있던 문장을 '추가됐다'고 보고 decide_polish로 건너뜀 → 원본으로 승인 요청. 운영자가 자동 반영으로 바꿈(decide_polish 삭제, 보류, diff, high 355초). 이어서 옛 기록을 시도로 센 polish 거부(bdce931), 옛 cycle.py로 Sonnet이 돈 일(4dafe7b). 어느 문장을 잘못 봤는지는 공개 기록에 없다: 지어내지 않는다. 외부 AI 진단 글(outside-ai-audit)과 각도가 다르다.",
+      "added": "2026-12-01",
+      "added_by": "huninn"
     }
   ]
 }
