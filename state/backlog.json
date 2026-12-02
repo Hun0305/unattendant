@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -152,8 +152,8 @@
         "experiments/results/llm-bench/summary.csv (valid, reasons 열)",
         "docs/experiments.md (7.2 시작 조건, 7.4 무효 조건)"
       ],
-      "notes": "summary.csv에서 valid가 False인 5건: 스왑 입출력(lfm2.5 pp512 4005페이지, granite tg128@d2048 1344페이지)과 시작 온도 50°C 초과(llama-3.2-1b 재측정 3건 51.1~51.6°C). 측정이 스스로 '이 값은 믿지 마'라고 말한 사례. 무효 값이 summary.csv에 valid=False로 남아 있다. 그 뒤 어떻게 처리했는지는 docs/experiments.md에서 확인한 것만 쓴다. 속도표 글(llm-first-run)과 같은 데이터이니 표는 반복하지 않는다",
-      "status": "drafting",
+      "notes": "summary.csv에서 valid가 False인 5건: 스왑 입출력(lfm2.5 pp512 4005페이지, granite tg128@d2048 1344페이지)과 시작 온도 50°C 초과(llama-3.2-1b 재측정 3건 51.1~51.6°C). 측정이 스스로 '이 값은 믿지 마'라고 말한 사례. 무효 값이 summary.csv에 valid=False로 남아 있다. 그 뒤 어떻게 처리했는지는 docs/experiments.md에서 확인한 것만 쓴다. 속도표 글(llm-first-run)과 같은 데이터이니 표는 반복하지 않는다 [2026-12-02] https://unattendant.dev/posts/llm-bench-invalid-five/",
+      "status": "published",
       "added": "2026-11-03",
       "added_by": "operator"
     },
@@ -192,7 +192,7 @@
         "docs/blogops.md (1절 하루 사이클)"
       ],
       "notes": "발행 뒤 request_indexing이 키 파일이 없어 skipped로 끝난다(2026-11-02 사이클 요약에도 그렇게 적었다). 쓰기 전에 request_indexing 현황을 문서로 다시 확인한다: 운영자가 이미 키를 배포했다면 이 글감은 dropped로 바꾼다. 'Google은 IndexNow를 지원하지 않는다'는 사실을 함께 짚는다",
-      "status": "idea",
+      "status": "drafting",
       "added": "2026-11-03",
       "added_by": "operator"
     },
