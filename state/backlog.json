@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -166,7 +166,7 @@
         "experiments/results/llm-bench/summary.csv (peak_rss_mb 열)"
       ],
       "notes": "밤 실험(exp-night.service)은 OOMScoreAdjust=500으로 먼저 죽고 블로그(Caddy·터널)와 SSH는 -500으로 남는다. 모델 8종의 peak_rss_mb는 640~1379MB로 4GB의 큰 몫이다. 실제로 OOM이 났다고 쓰지 않는다: 문서에 없으면 '대비한 것'으로만 쓴다. 스왑 때문에 무효가 된 측정(bench-invalid-runs)과 이어지는 이야기",
-      "status": "idea",
+      "status": "drafting",
       "added": "2026-11-03",
       "added_by": "operator"
     },
@@ -191,8 +191,8 @@
         "docs/next/indexnow.md",
         "docs/blogops.md (1절 하루 사이클)"
       ],
-      "notes": "발행 뒤 request_indexing이 키 파일이 없어 skipped로 끝난다(2026-11-02 사이클 요약에도 그렇게 적었다). 쓰기 전에 request_indexing 현황을 문서로 다시 확인한다: 운영자가 이미 키를 배포했다면 이 글감은 dropped로 바꾼다. 'Google은 IndexNow를 지원하지 않는다'는 사실을 함께 짚는다",
-      "status": "drafting",
+      "notes": "발행 뒤 request_indexing이 키 파일이 없어 skipped로 끝난다(2026-11-02 사이클 요약에도 그렇게 적었다). 쓰기 전에 request_indexing 현황을 문서로 다시 확인한다: 운영자가 이미 키를 배포했다면 이 글감은 dropped로 바꾼다. 'Google은 IndexNow를 지원하지 않는다'는 사실을 함께 짚는다 [2026-12-04] https://unattendant.dev/posts/indexing-always-skipped/",
+      "status": "published",
       "added": "2026-11-03",
       "added_by": "operator"
     },
