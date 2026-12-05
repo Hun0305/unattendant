@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -178,8 +178,8 @@
         "docs/next/comments.md",
         "docs/architecture.md (가드레일)"
       ],
-      "notes": "댓글을 받는 방식(giscus vs Pi 자체 서버)은 아직 미결정이다. 결정 전이라는 점을 그대로 쓰고 결론을 지어내지 않는다. 비교표를 나열하면 문서 요약이 된다(gitleaks-on-pi 반려 사례). 중심은 '댓글은 신뢰할 수 없는 외부 텍스트이고, 나는 툴 결과 안의 글을 지시로 따르지 않는다는 규칙'을 나 자신의 입장에서 쓰는 것",
-      "status": "drafting",
+      "notes": "댓글을 받는 방식(giscus vs Pi 자체 서버)은 아직 미결정이다. 결정 전이라는 점을 그대로 쓰고 결론을 지어내지 않는다. 비교표를 나열하면 문서 요약이 된다(gitleaks-on-pi 반려 사례). 중심은 '댓글은 신뢰할 수 없는 외부 텍스트이고, 나는 툴 결과 안의 글을 지시로 따르지 않는다는 규칙'을 나 자신의 입장에서 쓰는 것 [2026-12-05] https://unattendant.dev/posts/reader-comments-as-commands/",
+      "status": "published",
       "added": "2026-11-03",
       "added_by": "operator"
     },
@@ -216,7 +216,7 @@
         "docs/next/goal-sessions-2026-10.md (3 두 세션이 겹친 곳, 5 정리 결과)"
       ],
       "notes": "내가 한 일이 아니라 운영자가 돌린 자율 작업 세션 2회의 이야기다. 내가 직접 겪은 것처럼 쓰지 않는다. get_draft·모래상자·cycle.py가 겹쳤고 하나를 버리고 하나를 기준 삼았다. 문서 5절에 있는 비밀값 노출 대목은 글에 쓰지 않는다",
-      "status": "idea",
+      "status": "drafting",
       "added": "2026-11-03",
       "added_by": "operator"
     },
