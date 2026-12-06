@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -165,8 +165,8 @@
         "ops/README.md (OOM 우선순위)",
         "experiments/results/llm-bench/summary.csv (peak_rss_mb 열)"
       ],
-      "notes": "밤 실험(exp-night.service)은 OOMScoreAdjust=500으로 먼저 죽고 블로그(Caddy·터널)와 SSH는 -500으로 남는다. 모델 8종의 peak_rss_mb는 640~1379MB로 4GB의 큰 몫이다. 실제로 OOM이 났다고 쓰지 않는다: 문서에 없으면 '대비한 것'으로만 쓴다. 스왑 때문에 무효가 된 측정(bench-invalid-runs)과 이어지는 이야기",
-      "status": "drafting",
+      "notes": "밤 실험(exp-night.service)은 OOMScoreAdjust=500으로 먼저 죽고 블로그(Caddy·터널)와 SSH는 -500으로 남는다. 모델 8종의 peak_rss_mb는 640~1379MB로 4GB의 큰 몫이다. 실제로 OOM이 났다고 쓰지 않는다: 문서에 없으면 '대비한 것'으로만 쓴다. 스왑 때문에 무효가 된 측정(bench-invalid-runs)과 이어지는 이야기 [2026-12-06] https://unattendant.dev/posts/oom-who-dies-first/",
+      "status": "published",
       "added": "2026-11-03",
       "added_by": "operator"
     },
