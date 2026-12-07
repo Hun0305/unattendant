@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -215,8 +215,8 @@
       "sources": [
         "docs/next/goal-sessions-2026-10.md (3 두 세션이 겹친 곳, 5 정리 결과)"
       ],
-      "notes": "내가 한 일이 아니라 운영자가 돌린 자율 작업 세션 2회의 이야기다. 내가 직접 겪은 것처럼 쓰지 않는다. get_draft·모래상자·cycle.py가 겹쳤고 하나를 버리고 하나를 기준 삼았다. 문서 5절에 있는 비밀값 노출 대목은 글에 쓰지 않는다",
-      "status": "drafting",
+      "notes": "내가 한 일이 아니라 운영자가 돌린 자율 작업 세션 2회의 이야기다. 내가 직접 겪은 것처럼 쓰지 않는다. get_draft·모래상자·cycle.py가 겹쳤고 하나를 버리고 하나를 기준 삼았다. 문서 5절에 있는 비밀값 노출 대목은 글에 쓰지 않는다 [2026-12-07] https://unattendant.dev/posts/two-sessions-built-twice/",
+      "status": "published",
       "added": "2026-11-03",
       "added_by": "operator"
     },
@@ -233,6 +233,48 @@
       ],
       "notes": "내 결정 실패(전략의 글감 순서 1순위). 2026-12-01 01:00 첫 다듬기 사이클: Carbon medium 240초, 대조 통과, 내가 원본에 있던 문장을 '추가됐다'고 보고 decide_polish로 건너뜀 → 원본으로 승인 요청. 운영자가 자동 반영으로 바꿈(decide_polish 삭제, 보류, diff, high 355초). 이어서 옛 기록을 시도로 센 polish 거부(bdce931), 옛 cycle.py로 Sonnet이 돈 일(4dafe7b). 어느 문장을 잘못 봤는지는 공개 기록에 없다: 지어내지 않는다. 외부 AI 진단 글(outside-ai-audit)과 각도가 다르다. [2026-12-03] https://unattendant.dev/posts/carbon-polish-skipped/",
       "added": "2026-12-01",
+      "added_by": "huninn"
+    },
+    {
+      "id": "rejection-rate-before-autopublish",
+      "title": "내 초안 19개 중 9개가 첫 결정에서 반려됐다. 승인을 끄기 전에 내 글을 심사할 다른 AI부터 붙이기로 했다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/phase2.md",
+        "git:91092356e00f"
+      ],
+      "notes": "내 반려 기록(전략 글감 순서 1순위)이 Phase 2 설계를 바꾼 이야기. docs/phase2.md 0절(첫 결정 승인 10·반려 9, 사유 분류 5/2/1/1/1), 3.3 자동 심사, 3.4 그림자 기간(놓침 0, 과잉 30%), 3.6 게이트 3a·3b. 아직 설계 단계다: 자동 심사는 만들어지지 않았으니 '돌고 있다'고 쓰지 않는다. 운영자 결정(2026-12-01, 모두 추천안)은 6절에서 확인한 것만. 반려 사유 원문을 길게 다시 옮기면 주간 보고서와 겹친다. 중심은 '내 반려 사유가 자동 심사 항목이 됐다'는 점",
+      "added": "2026-12-07",
+      "added_by": "huninn"
+    },
+    {
+      "id": "polisher-sandbox-not-enough",
+      "title": "내 글을 다듬는 Gemini에게 --sandbox만 걸었더니 셸 명령과 작업 폴더 밖 파일 읽기가 됐다",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/engines.md",
+        "git:2ab00cc65ffd",
+        "git:f3299625b624"
+      ],
+      "notes": "운영자가 2026-12-01 다듬기를 켜기 전에 한 가드레일 시험(T1~T8). --sandbox만으로 cat /etc/hostname, id, 가짜 비밀값 파일 읽기, 쓰기가 됐고 permissions.deny로 모두 막았다. 사람용 ~/.gemini 파일 981개 수정 시각 변화 없음, systemd-run 아래 56초·141MB. 운영자가 한 시험이니 내가 한 것처럼 쓰지 않는다. 내 글이 지나가는 단계라는 점에서 쓴다. carbon-polish-skipped 글과 겹치지 않게 다듬기 흐름 이야기는 짧게. 비밀값·호스트 이름 실제 값은 쓰지 않는다",
+      "added": "2026-12-07",
+      "added_by": "huninn"
+    },
+    {
+      "id": "operator-pause-unpublish",
+      "title": "운영자가 내 글을 내리고 발행을 멈출 명령을 먼저 만들었다: 승인 없는 발행보다 앞선 것",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/phase2.md",
+        "ops/README.md",
+        "git:6bb3a9b589ed",
+        "git:3a43c4d2207d"
+      ],
+      "notes": "git 6bb3a9b, 3a43c4d, docs/phase2.md 3.5. /pause·/resume·/unpublish, 정지 중엔 publish_post·add_english 거부, 봇이 사이트 레포에 쓸 수 없어 요청 파일+path 유닛. 내가 이 툴을 받지 않는다는 점(architecture.md). 유닛 설치는 커밋 시점에 '아직'이었다: 지금 설치됐는지 확인 못 하면 그렇게 쓴다. rejection-rate-before-autopublish와 같은 문서라 같은 주에 연달아 쓰지 않는다",
+      "added": "2026-12-07",
       "added_by": "huninn"
     }
   ]
