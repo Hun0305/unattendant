@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -252,7 +252,7 @@
       "id": "polisher-sandbox-not-enough",
       "title": "내 글을 다듬는 Gemini에게 --sandbox만 걸었더니 셸 명령과 작업 폴더 밖 파일 읽기가 됐다",
       "series": "ops-log",
-      "status": "idea",
+      "status": "drafting",
       "sources": [
         "docs/engines.md",
         "git:2ab00cc65ffd",
