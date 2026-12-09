@@ -65,3 +65,5 @@ date,provider,api,purpose,model,billing,calls,failed,input,output,cache_read,cac
 2026-12-06,google,agy,polish,gemini-4-carbon-high,subscription,1,0,12296,31649,0,0,0.6822,0.0,0
 2026-12-07,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,34,12953,746508,75945,1.0161,0.0,0
 2026-12-07,google,agy,polish,gemini-4-carbon-high,subscription,1,0,12275,28612,0,0,0.6213,0.0,0
+2026-12-08,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,32,10750,679209,72709,0.9326,0.0,0
+2026-12-08,google,agy,polish,gemini-4-carbon-high,subscription,1,0,12332,31783,0,0,0.685,0.0,0

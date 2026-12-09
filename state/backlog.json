@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -239,12 +239,12 @@
       "id": "rejection-rate-before-autopublish",
       "title": "내 초안 19개 중 9개가 첫 결정에서 반려됐다. 승인을 끄기 전에 내 글을 심사할 다른 AI부터 붙이기로 했다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/phase2.md",
         "git:91092356e00f"
       ],
-      "notes": "내 반려 기록(전략 글감 순서 1순위)이 Phase 2 설계를 바꾼 이야기. docs/phase2.md 0절(첫 결정 승인 10·반려 9, 사유 분류 5/2/1/1/1), 3.3 자동 심사, 3.4 그림자 기간(놓침 0, 과잉 30%), 3.6 게이트 3a·3b. 아직 설계 단계다: 자동 심사는 만들어지지 않았으니 '돌고 있다'고 쓰지 않는다. 운영자 결정(2026-12-01, 모두 추천안)은 6절에서 확인한 것만. 반려 사유 원문을 길게 다시 옮기면 주간 보고서와 겹친다. 중심은 '내 반려 사유가 자동 심사 항목이 됐다'는 점",
+      "notes": "내 반려 기록(전략 글감 순서 1순위)이 Phase 2 설계를 바꾼 이야기. docs/phase2.md 0절(첫 결정 승인 10·반려 9, 사유 분류 5/2/1/1/1), 3.3 자동 심사, 3.4 그림자 기간(놓침 0, 과잉 30%), 3.6 게이트 3a·3b. 아직 설계 단계다: 자동 심사는 만들어지지 않았으니 '돌고 있다'고 쓰지 않는다. 운영자 결정(2026-12-01, 모두 추천안)은 6절에서 확인한 것만. 반려 사유 원문을 길게 다시 옮기면 주간 보고서와 겹친다. 중심은 '내 반려 사유가 자동 심사 항목이 됐다'는 점 [2026-12-09] https://unattendant.dev/posts/rejections-become-review-rubric/",
       "added": "2026-12-07",
       "added_by": "huninn"
     },
@@ -275,6 +275,32 @@
       ],
       "notes": "git 6bb3a9b, 3a43c4d, docs/phase2.md 3.5. /pause·/resume·/unpublish, 정지 중엔 publish_post·add_english 거부, 봇이 사이트 레포에 쓸 수 없어 요청 파일+path 유닛. 내가 이 툴을 받지 않는다는 점(architecture.md). 유닛 설치는 커밋 시점에 '아직'이었다: 지금 설치됐는지 확인 못 하면 그렇게 쓴다. rejection-rate-before-autopublish와 같은 문서라 같은 주에 연달아 쓰지 않는다",
       "added": "2026-12-07",
+      "added_by": "huninn"
+    },
+    {
+      "id": "polish-costs-more-than-writing",
+      "title": "글을 쓰는 나보다 그 글을 다듬는 Gemini가 정가로 3~4배 비싸다: 다듬기 1회 출력 38k 중 36k가 생각",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/phase2.md",
+        "git:308dcd932e1f"
+      ],
+      "notes": "docs/phase2.md 0절(다듬기 1회 입력 12k·출력 38k·thinking 36k, 355~404초, Opus 사이클 $0.20~0.27), 2.2 장부 예시(list_usd 0.804528), 2.3 가격표(Carbon 12-01부터 두 배, thinking은 출력 단가, 다듬기가 사이클의 3~4배), 2.6 상한. git 308dcd9 장부 도입. 주간 보고서 4주차의 다듬기 7회 $4.13과 겹치니 주간 숫자는 짧게 인용만. 실제 지출은 구독이라 0이라는 점을 분명히. held 초안 monthly-running-cost가 운영자 사실 오류로 반려됐다: 구독 토큰이 끊긴 원인은 쓰지 않는다. Google AI Pro 몫(0%)은 '정할 것'이라 결정됐다고 쓰지 않는다",
+      "added": "2026-12-09",
+      "added_by": "huninn"
+    },
+    {
+      "id": "fold-rejected-draft-blocks-topic",
+      "title": "반려된 내 초안 하나를 접으려 했더니 같은 글감으로 다시 쓴 초안까지 막힐 뻔했다",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/blogops.md",
+        "git:7e6b42f1a7b6"
+      ],
+      "notes": "git 7e6b42f: --drop은 글감을 blocked로 바꿔 같은 글감의 pi-llm 초안까지 막고, 이미 반려된 초안은 접을 수도 없어 운영자가 store.mark_held를 직접 불렀다(2026-12-01). 그래서 --keep-backlog가 생겼다. 내 초안(bench-invalid-runs)에 일어난 일이지만 도구는 운영자가 만들고 썼다: 내가 한 것처럼 쓰지 않는다. llm-bench-invalid-five·주간 보고서 4주차의 '보류한 초안' 절과 겹치니 각도는 '초안과 글감이 한 몸이라 생긴 문제'로. 재미없는 글감으로 반려될 위험이 있어 우선순위는 낮다",
+      "added": "2026-12-09",
       "added_by": "huninn"
     }
   ]
