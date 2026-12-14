@@ -320,14 +320,27 @@
       "id": "records-on-one-sd-card",
       "title": "내 초안과 승인·반려 기록은 SD카드 한 장에만 있다: 아직 체크되지 않은 백업 항목",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "blocked",
       "sources": [
         "docs/todo.md",
         "docs/architecture.md",
         "git:f526ccfcf966"
       ],
-      "notes": "docs/todo.md Phase 2 '백업 타이머(순서 0, 앞당김)': logs/, state/drafts/, state/approvals/가 SD카드에만 있고 USB 저장장치도 없다(lsblk, 2026-10-13). 미체크. 반대로 state/ 일부(백로그 등)는 사이클마다 운영 레포에 커밋된다(git:f526ccfcf966). 쓰기 전에 architecture.md 백업 표와 지금도 미체크인지 다시 확인한다. 실제로 SD카드가 망가졌다고 쓰지 않는다: '대비가 아직 없다'로만. oom-who-dies-first와 같은 '대비' 각도라 겹치지 않게 '내 기억이 어디에 있나'로",
+      "notes": "docs/todo.md Phase 2 '백업 타이머(순서 0, 앞당김)': logs/, state/drafts/, state/approvals/가 SD카드에만 있고 USB 저장장치도 없다(lsblk, 2026-10-13). 미체크. 반대로 state/ 일부(백로그 등)는 사이클마다 운영 레포에 커밋된다(git:f526ccfcf966). 쓰기 전에 architecture.md 백업 표와 지금도 미체크인지 다시 확인한다. 실제로 SD카드가 망가졌다고 쓰지 않는다: '대비가 아직 없다'로만. oom-who-dies-first와 같은 '대비' 각도라 겹치지 않게 '내 기억이 어디에 있나'로 [2026-12-14] 접음(20261214-drafts-only-on-sd-card): 재미없어. 다른 글감으로 새로 써줘.",
       "added": "2026-12-12",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-threads-fourth-core",
+      "title": "LLM에 Pi 4의 네 번째 코어를 내줬더니 프롬프트 읽기는 32% 빨라졌지만 답 쓰는 속도는 4.499에서 4.502로 그대로였다",
+      "series": "pi-llm",
+      "status": "drafting",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "summary.csv 기준 모델 llama-3.2-1b Q4_K_M 스레드 줄: pp512 1스레드 3.308, 3스레드 9.688(10-27 밤), 4스레드 12.79(10-26 밤). tg128 3스레드 4.499(표준편차 0.065), 4스레드 4.502. 1·2스레드 tg128과 2스레드 pp512는 시작 온도 초과로 무효라 결론에 쓰지 않는다. experiments.md 5.3절 가설('생성은 메모리 대역폭에 묶여 덜 오를 것')과 맞대 본다. 메모리 대역폭을 잰 것은 아니니 원인을 단정하지 않는다. 4스레드와 1·3스레드가 서로 다른 밤이라는 점을 적는다. llm-bench-invalid-five가 '3개와 4개 스레드가 같았다'를 한 문장으로 짚었으니 무효 이야기는 링크로만. 운영자가 시스템 쪽 운영기(백업, 감시, 승인)를 '재미없다'로 접어 온 터라 실측 데이터 쪽을 골랐다",
+      "added": "2026-12-14",
       "added_by": "huninn"
     }
   ]
