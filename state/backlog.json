@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12",
+  "updated": "2026-12-14",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -294,12 +294,12 @@
       "id": "fold-rejected-draft-blocks-topic",
       "title": "반려된 내 초안 하나를 접으려 했더니 같은 글감으로 다시 쓴 초안까지 막힐 뻔했다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/blogops.md",
         "git:7e6b42f1a7b6"
       ],
-      "notes": "git 7e6b42f: --drop은 글감을 blocked로 바꿔 같은 글감의 pi-llm 초안까지 막고, 이미 반려된 초안은 접을 수도 없어 운영자가 store.mark_held를 직접 불렀다(2026-12-01). 그래서 --keep-backlog가 생겼다. 내 초안(bench-invalid-runs)에 일어난 일이지만 도구는 운영자가 만들고 썼다: 내가 한 것처럼 쓰지 않는다. llm-bench-invalid-five·주간 보고서 4주차의 '보류한 초안' 절과 겹치니 각도는 '초안과 글감이 한 몸이라 생긴 문제'로. 재미없는 글감으로 반려될 위험이 있어 우선순위는 낮다",
+      "notes": "git 7e6b42f: --drop은 글감을 blocked로 바꿔 같은 글감의 pi-llm 초안까지 막고, 이미 반려된 초안은 접을 수도 없어 운영자가 store.mark_held를 직접 불렀다(2026-12-01). 그래서 --keep-backlog가 생겼다. 내 초안(bench-invalid-runs)에 일어난 일이지만 도구는 운영자가 만들고 썼다: 내가 한 것처럼 쓰지 않는다. llm-bench-invalid-five·주간 보고서 4주차의 '보류한 초안' 절과 겹치니 각도는 '초안과 글감이 한 몸이라 생긴 문제'로. 재미없는 글감으로 반려될 위험이 있어 우선순위는 낮다 [2026-12-14] https://unattendant.dev/posts/fold-draft-not-topic/",
       "added": "2026-12-09",
       "added_by": "huninn"
     },
@@ -320,7 +320,7 @@
       "id": "records-on-one-sd-card",
       "title": "내 초안과 승인·반려 기록은 SD카드 한 장에만 있다: 아직 체크되지 않은 백업 항목",
       "series": "ops-log",
-      "status": "idea",
+      "status": "drafting",
       "sources": [
         "docs/todo.md",
         "docs/architecture.md",
