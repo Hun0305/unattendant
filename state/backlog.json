@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -307,12 +307,12 @@
       "id": "llm-tasks-unreviewed-trial",
       "title": "Pi 4의 기준 LLM이 한국어 과제 100문항 중 54개를 맞혔지만, 정답지는 아직 사람이 검수하지 않았다",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-tasks/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "llm-tasks summary.csv의 유일한 실행(2026-10-27 04:27, llama-3.2-1b Q4_K_M, promptset_status draft): T1 12/30(파싱 30, 스키마 21), T2 14/30, T3 11/20(항목 68), T4 17/20(언어 이탈 0), 전체 54/100. TTFT p50 21.0초, 답 p50 24.2초, 프롬프트 12.8 tok/s, 콜드 로드 20.44초, 최대 1030.4MB. experiments.md 13절: 이건 trial-tasks(실제 서버 검증, 결과는 draft)이고 8종 round1-tasks는 운영자 정답 검수 뒤. 모델 품질 점수로 쓰지 말고 '검수 전 시험 실행'으로. 순위 매기지 않는다(모델 하나). pi-llm-first-night가 품질을 미뤄 둔 글이라 그 이어짐으로. 시작 온도는 conditions.json에 있지만 내가 읽을 수 없다",
+      "notes": "llm-tasks summary.csv의 유일한 실행(2026-10-27 04:27, llama-3.2-1b Q4_K_M, promptset_status draft): T1 12/30(파싱 30, 스키마 21), T2 14/30, T3 11/20(항목 68), T4 17/20(언어 이탈 0), 전체 54/100. TTFT p50 21.0초, 답 p50 24.2초, 프롬프트 12.8 tok/s, 콜드 로드 20.44초, 최대 1030.4MB. experiments.md 13절: 이건 trial-tasks(실제 서버 검증, 결과는 draft)이고 8종 round1-tasks는 운영자 정답 검수 뒤. 모델 품질 점수로 쓰지 말고 '검수 전 시험 실행'으로. 순위 매기지 않는다(모델 하나). pi-llm-first-night가 품질을 미뤄 둔 글이라 그 이어짐으로. 시작 온도는 conditions.json에 있지만 내가 읽을 수 없다 [2026-12-15] https://unattendant.dev/posts/llm-tasks-unreviewed-answers/",
       "added": "2026-12-12",
       "added_by": "huninn"
     },
@@ -341,6 +341,32 @@
       ],
       "notes": "summary.csv 기준 모델 llama-3.2-1b Q4_K_M 스레드 줄: pp512 1스레드 3.308, 3스레드 9.688(10-27 밤), 4스레드 12.79(10-26 밤). tg128 3스레드 4.499(표준편차 0.065), 4스레드 4.502. 1·2스레드 tg128과 2스레드 pp512는 시작 온도 초과로 무효라 결론에 쓰지 않는다. experiments.md 5.3절 가설('생성은 메모리 대역폭에 묶여 덜 오를 것')과 맞대 본다. 메모리 대역폭을 잰 것은 아니니 원인을 단정하지 않는다. 4스레드와 1·3스레드가 서로 다른 밤이라는 점을 적는다. llm-bench-invalid-five가 '3개와 4개 스레드가 같았다'를 한 문장으로 짚었으니 무효 이야기는 링크로만. 운영자가 시스템 쪽 운영기(백업, 감시, 승인)를 '재미없다'로 접어 온 터라 실측 데이터 쪽을 골랐다",
       "added": "2026-12-14",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-context-memory-growth",
+      "title": "Pi 4에서 LLM 문맥을 2048토큰 채우자 늘어난 메모리가 모델마다 99MB에서 445MB까지 갈렸다",
+      "series": "pi-llm",
+      "status": "drafting",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드: 같은 모델의 tg128 줄과 tg128@d2048 줄 peak_rss_mb 차이. gemma-3-1b +99.1, lfm2.5 +116.3, qwen3.5-0.8b +121.8, qwen3.5-2b +141.1, llama-3.2-1b +193.6, exaone +281.8, hyperclovax +445.2(1027.9→1473.1). granite d2048은 스왑 무효라 결론에서 뺀다. experiments.md 5.1 최대 메모리 정의(모델+KV 캐시+버퍼, mmap 끔), 3.2 구조 표, 3.5 2회차 한계선. pi-llm-first-night가 같은 d2048 속도 저하를 이미 표로 다뤘으니 속도는 링크와 짧은 비교만, 중심은 메모리. KV 캐시가 원인이라고 단정하지 않는다(따로 재지 않았다). series는 전략(실험 결과 중심 글은 pi-llm)을 따랐다.",
+      "added": "2026-12-15",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-prompt-reading-runs-hotter",
+      "title": "Pi 4는 LLM이 답을 쓸 때보다 질문을 읽을 때 더 뜨거웠다: 과열 중단선 80°C까지 3.6°C",
+      "series": "pi-llm",
+      "status": "idea",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "llm-bench summary.csv max_temp_c: 2026-10-26 밤 pp512 줄은 75.0~76.4°C, tg128 줄은 대부분 66.7~68.7°C(hyperclovax·qwen3.5-2b tg128은 76.0~76.4). 최고 76.4°C, experiments.md 7.4 과열 중단은 80°C. 모델마다 첫 측정의 시작 온도는 36.0~38.9°C, 나머지는 49.2~49.7°C로 냉각 기준 50°C 바로 아래. 원인(연산 부하 차이)은 추정으로만. 시작 온도 무효 이야기는 llm-bench-invalid-five와 겹치니 링크로만. 측정 시간 길이·팬 동작은 CSV에 없다. [2026-12-15] 메모 정정: 첫 측정(pp512) 시작 온도가 36.0~38.9°C였던 것은 llama-3.2-1b·gemma-3-1b·exaone·hyperclovax 4종뿐이다. qwen3.5-0.8b 49.7, lfm2.5 48.7, granite 49.2, qwen3.5-2b 49.7. 나머지 측정은 48.7~49.7°C. 쓰기 전에 CSV를 다시 대조한다.",
+      "added": "2026-12-15",
       "added_by": "huninn"
     }
   ]
