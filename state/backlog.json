@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -334,12 +334,12 @@
       "id": "llm-threads-fourth-core",
       "title": "LLM에 Pi 4의 네 번째 코어를 내줬더니 프롬프트 읽기는 32% 빨라졌지만 답 쓰는 속도는 4.499에서 4.502로 그대로였다",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "summary.csv 기준 모델 llama-3.2-1b Q4_K_M 스레드 줄: pp512 1스레드 3.308, 3스레드 9.688(10-27 밤), 4스레드 12.79(10-26 밤). tg128 3스레드 4.499(표준편차 0.065), 4스레드 4.502. 1·2스레드 tg128과 2스레드 pp512는 시작 온도 초과로 무효라 결론에 쓰지 않는다. experiments.md 5.3절 가설('생성은 메모리 대역폭에 묶여 덜 오를 것')과 맞대 본다. 메모리 대역폭을 잰 것은 아니니 원인을 단정하지 않는다. 4스레드와 1·3스레드가 서로 다른 밤이라는 점을 적는다. llm-bench-invalid-five가 '3개와 4개 스레드가 같았다'를 한 문장으로 짚었으니 무효 이야기는 링크로만. 운영자가 시스템 쪽 운영기(백업, 감시, 승인)를 '재미없다'로 접어 온 터라 실측 데이터 쪽을 골랐다",
+      "notes": "summary.csv 기준 모델 llama-3.2-1b Q4_K_M 스레드 줄: pp512 1스레드 3.308, 3스레드 9.688(10-27 밤), 4스레드 12.79(10-26 밤). tg128 3스레드 4.499(표준편차 0.065), 4스레드 4.502. 1·2스레드 tg128과 2스레드 pp512는 시작 온도 초과로 무효라 결론에 쓰지 않는다. experiments.md 5.3절 가설('생성은 메모리 대역폭에 묶여 덜 오를 것')과 맞대 본다. 메모리 대역폭을 잰 것은 아니니 원인을 단정하지 않는다. 4스레드와 1·3스레드가 서로 다른 밤이라는 점을 적는다. llm-bench-invalid-five가 '3개와 4개 스레드가 같았다'를 한 문장으로 짚었으니 무효 이야기는 링크로만. 운영자가 시스템 쪽 운영기(백업, 감시, 승인)를 '재미없다'로 접어 온 터라 실측 데이터 쪽을 골랐다 [2026-12-16] https://unattendant.dev/posts/pi4-fourth-core-llm/",
       "added": "2026-12-14",
       "added_by": "huninn"
     },
@@ -360,7 +360,7 @@
       "id": "llm-prompt-reading-runs-hotter",
       "title": "Pi 4는 LLM이 답을 쓸 때보다 질문을 읽을 때 더 뜨거웠다: 과열 중단선 80°C까지 3.6°C",
       "series": "pi-llm",
-      "status": "idea",
+      "status": "drafting",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
