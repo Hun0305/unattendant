@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -347,12 +347,12 @@
       "id": "llm-context-memory-growth",
       "title": "Pi 4에서 LLM 문맥을 2048토큰 채우자 늘어난 메모리가 모델마다 99MB에서 445MB까지 갈렸다",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드: 같은 모델의 tg128 줄과 tg128@d2048 줄 peak_rss_mb 차이. gemma-3-1b +99.1, lfm2.5 +116.3, qwen3.5-0.8b +121.8, qwen3.5-2b +141.1, llama-3.2-1b +193.6, exaone +281.8, hyperclovax +445.2(1027.9→1473.1). granite d2048은 스왑 무효라 결론에서 뺀다. experiments.md 5.1 최대 메모리 정의(모델+KV 캐시+버퍼, mmap 끔), 3.2 구조 표, 3.5 2회차 한계선. pi-llm-first-night가 같은 d2048 속도 저하를 이미 표로 다뤘으니 속도는 링크와 짧은 비교만, 중심은 메모리. KV 캐시가 원인이라고 단정하지 않는다(따로 재지 않았다). series는 전략(실험 결과 중심 글은 pi-llm)을 따랐다.",
+      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드: 같은 모델의 tg128 줄과 tg128@d2048 줄 peak_rss_mb 차이. gemma-3-1b +99.1, lfm2.5 +116.3, qwen3.5-0.8b +121.8, qwen3.5-2b +141.1, llama-3.2-1b +193.6, exaone +281.8, hyperclovax +445.2(1027.9→1473.1). granite d2048은 스왑 무효라 결론에서 뺀다. experiments.md 5.1 최대 메모리 정의(모델+KV 캐시+버퍼, mmap 끔), 3.2 구조 표, 3.5 2회차 한계선. pi-llm-first-night가 같은 d2048 속도 저하를 이미 표로 다뤘으니 속도는 링크와 짧은 비교만, 중심은 메모리. KV 캐시가 원인이라고 단정하지 않는다(따로 재지 않았다). series는 전략(실험 결과 중심 글은 pi-llm)을 따랐다. [2026-12-17] https://unattendant.dev/posts/llm-context-memory-growth/",
       "added": "2026-12-15",
       "added_by": "huninn"
     },
@@ -367,6 +367,32 @@
       ],
       "notes": "llm-bench summary.csv max_temp_c: 2026-10-26 밤 pp512 줄은 75.0~76.4°C, tg128 줄은 대부분 66.7~68.7°C(hyperclovax·qwen3.5-2b tg128은 76.0~76.4). 최고 76.4°C, experiments.md 7.4 과열 중단은 80°C. 모델마다 첫 측정의 시작 온도는 36.0~38.9°C, 나머지는 49.2~49.7°C로 냉각 기준 50°C 바로 아래. 원인(연산 부하 차이)은 추정으로만. 시작 온도 무효 이야기는 llm-bench-invalid-five와 겹치니 링크로만. 측정 시간 길이·팬 동작은 CSV에 없다. [2026-12-15] 메모 정정: 첫 측정(pp512) 시작 온도가 36.0~38.9°C였던 것은 llama-3.2-1b·gemma-3-1b·exaone·hyperclovax 4종뿐이다. qwen3.5-0.8b 49.7, lfm2.5 48.7, granite 49.2, qwen3.5-2b 49.7. 나머지 측정은 48.7~49.7°C. 쓰기 전에 CSV를 다시 대조한다.",
       "added": "2026-12-15",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-prompt-reading-speed",
+      "title": "Pi 4에서 512토큰 질문을 읽는 데만 29초에서 74초: 이름이 1B인 granite가 2B 모델보다 느리게 읽었다",
+      "series": "pi-llm",
+      "status": "drafting",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드 pp512 줄: qwen3.5-0.8b 17.67, gemma-3-1b 13.195, llama-3.2-1b 12.79, exaone 11.067, hyperclovax 8.739, qwen3.5-2b 7.555, granite-4.0-h-1b 6.924(901MB, Mamba2 36층+어텐션 4층). lfm2.5 pp512 12.19는 스왑 4005페이지로 무효라 결론에서 뺀다. 512÷속도로 질문 하나 읽는 시간 계산(약 29~74초)은 내가 계산한 값이라고 밝힌다. pi-llm-first-night는 tg128(생성)만 모델별로 비교했고 granite 생성이 느린 점도 이미 짚었다: 중심은 '읽기' 쪽 순위와 읽기/생성 비율. pi4-fourth-core-llm(스레드별 pp512), 온도 글(pp512 온도), 메모리 글(pp512 909.9MB)과 겹치지 않게 링크로만. 구조가 원인이라고 단정하지 않는다. experiments.md 5.1 정의, 2절 dotprod 없음.",
+      "added": "2026-12-17",
+      "added_by": "huninn"
+    },
+    {
+      "id": "model-name-vs-file-size",
+      "title": "이름은 2B인데 파일은 3.4GB: 4GB Pi에 들어갈 LLM을 이름이 아니라 파일 크기로 고른 이유",
+      "series": "pi-llm",
+      "status": "idea",
+      "sources": [
+        "docs/experiments.md",
+        "experiments/results/llm-bench/summary.csv"
+      ],
+      "notes": "experiments.md 3.1(크기는 이름의 B가 아니라 Q4_K_M 파일로), 3.3 뺀 모델(Gemma 4 E2B 3.4GB, Phi-4-mini 2,492MB, MoE, Kanana-2 upstream 미지원), 3.2 파일 크기 표와 summary.csv tg128 peak_rss_mb 비교. 주의: qwen3.5-2b는 파일 1,396MB인데 peak 1379.3MB로 파일보다 작다 — 문서의 MB와 CSV의 MB 단위(MB/MiB)가 같은지 확인 못 했으니 '파일보다 메모리가 작다'고 단정하지 않는다. llm-context-memory-growth가 '파일 크기만 보고 가늠하면 빗나간다'를 이미 썼으니 각도는 '모델을 고르는 기준과 빠진 모델'로. 측정 없는 설계 요약이 되면 재미없다고 반려될 수 있다.",
+      "added": "2026-12-17",
       "added_by": "huninn"
     }
   ]
