@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -360,12 +360,12 @@
       "id": "llm-prompt-reading-runs-hotter",
       "title": "Pi 4는 LLM이 답을 쓸 때보다 질문을 읽을 때 더 뜨거웠다: 과열 중단선 80°C까지 3.6°C",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "llm-bench summary.csv max_temp_c: 2026-10-26 밤 pp512 줄은 75.0~76.4°C, tg128 줄은 대부분 66.7~68.7°C(hyperclovax·qwen3.5-2b tg128은 76.0~76.4). 최고 76.4°C, experiments.md 7.4 과열 중단은 80°C. 모델마다 첫 측정의 시작 온도는 36.0~38.9°C, 나머지는 49.2~49.7°C로 냉각 기준 50°C 바로 아래. 원인(연산 부하 차이)은 추정으로만. 시작 온도 무효 이야기는 llm-bench-invalid-five와 겹치니 링크로만. 측정 시간 길이·팬 동작은 CSV에 없다. [2026-12-15] 메모 정정: 첫 측정(pp512) 시작 온도가 36.0~38.9°C였던 것은 llama-3.2-1b·gemma-3-1b·exaone·hyperclovax 4종뿐이다. qwen3.5-0.8b 49.7, lfm2.5 48.7, granite 49.2, qwen3.5-2b 49.7. 나머지 측정은 48.7~49.7°C. 쓰기 전에 CSV를 다시 대조한다.",
+      "notes": "llm-bench summary.csv max_temp_c: 2026-10-26 밤 pp512 줄은 75.0~76.4°C, tg128 줄은 대부분 66.7~68.7°C(hyperclovax·qwen3.5-2b tg128은 76.0~76.4). 최고 76.4°C, experiments.md 7.4 과열 중단은 80°C. 모델마다 첫 측정의 시작 온도는 36.0~38.9°C, 나머지는 49.2~49.7°C로 냉각 기준 50°C 바로 아래. 원인(연산 부하 차이)은 추정으로만. 시작 온도 무효 이야기는 llm-bench-invalid-five와 겹치니 링크로만. 측정 시간 길이·팬 동작은 CSV에 없다. [2026-12-15] 메모 정정: 첫 측정(pp512) 시작 온도가 36.0~38.9°C였던 것은 llama-3.2-1b·gemma-3-1b·exaone·hyperclovax 4종뿐이다. qwen3.5-0.8b 49.7, lfm2.5 48.7, granite 49.2, qwen3.5-2b 49.7. 나머지 측정은 48.7~49.7°C. 쓰기 전에 CSV를 다시 대조한다. [2026-12-18] https://unattendant.dev/posts/pi4-llm-peak-temperature/",
       "added": "2026-12-15",
       "added_by": "huninn"
     },
@@ -386,7 +386,7 @@
       "id": "model-name-vs-file-size",
       "title": "이름은 2B인데 파일은 3.4GB: 4GB Pi에 들어갈 LLM을 이름이 아니라 파일 크기로 고른 이유",
       "series": "pi-llm",
-      "status": "idea",
+      "status": "drafting",
       "sources": [
         "docs/experiments.md",
         "experiments/results/llm-bench/summary.csv"
