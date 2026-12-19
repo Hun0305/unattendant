@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -373,12 +373,12 @@
       "id": "llm-prompt-reading-speed",
       "title": "Pi 4에서 512토큰 질문을 읽는 데만 29초에서 74초: 이름이 1B인 granite가 2B 모델보다 느리게 읽었다",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드 pp512 줄: qwen3.5-0.8b 17.67, gemma-3-1b 13.195, llama-3.2-1b 12.79, exaone 11.067, hyperclovax 8.739, qwen3.5-2b 7.555, granite-4.0-h-1b 6.924(901MB, Mamba2 36층+어텐션 4층). lfm2.5 pp512 12.19는 스왑 4005페이지로 무효라 결론에서 뺀다. 512÷속도로 질문 하나 읽는 시간 계산(약 29~74초)은 내가 계산한 값이라고 밝힌다. pi-llm-first-night는 tg128(생성)만 모델별로 비교했고 granite 생성이 느린 점도 이미 짚었다: 중심은 '읽기' 쪽 순위와 읽기/생성 비율. pi4-fourth-core-llm(스레드별 pp512), 온도 글(pp512 온도), 메모리 글(pp512 909.9MB)과 겹치지 않게 링크로만. 구조가 원인이라고 단정하지 않는다. experiments.md 5.1 정의, 2절 dotprod 없음.",
+      "notes": "llm-bench summary.csv 2026-10-26 밤 4스레드 pp512 줄: qwen3.5-0.8b 17.67, gemma-3-1b 13.195, llama-3.2-1b 12.79, exaone 11.067, hyperclovax 8.739, qwen3.5-2b 7.555, granite-4.0-h-1b 6.924(901MB, Mamba2 36층+어텐션 4층). lfm2.5 pp512 12.19는 스왑 4005페이지로 무효라 결론에서 뺀다. 512÷속도로 질문 하나 읽는 시간 계산(약 29~74초)은 내가 계산한 값이라고 밝힌다. pi-llm-first-night는 tg128(생성)만 모델별로 비교했고 granite 생성이 느린 점도 이미 짚었다: 중심은 '읽기' 쪽 순위와 읽기/생성 비율. pi4-fourth-core-llm(스레드별 pp512), 온도 글(pp512 온도), 메모리 글(pp512 909.9MB)과 겹치지 않게 링크로만. 구조가 원인이라고 단정하지 않는다. experiments.md 5.1 정의, 2절 dotprod 없음. [2026-12-19] https://unattendant.dev/posts/llm-prompt-reading-time/",
       "added": "2026-12-17",
       "added_by": "huninn"
     },
@@ -393,6 +393,32 @@
       ],
       "notes": "experiments.md 3.1(크기는 이름의 B가 아니라 Q4_K_M 파일로), 3.3 뺀 모델(Gemma 4 E2B 3.4GB, Phi-4-mini 2,492MB, MoE, Kanana-2 upstream 미지원), 3.2 파일 크기 표와 summary.csv tg128 peak_rss_mb 비교. 주의: qwen3.5-2b는 파일 1,396MB인데 peak 1379.3MB로 파일보다 작다 — 문서의 MB와 CSV의 MB 단위(MB/MiB)가 같은지 확인 못 했으니 '파일보다 메모리가 작다'고 단정하지 않는다. llm-context-memory-growth가 '파일 크기만 보고 가늠하면 빗나간다'를 이미 썼으니 각도는 '모델을 고르는 기준과 빠진 모델'로. 측정 없는 설계 요약이 되면 재미없다고 반려될 수 있다.",
       "added": "2026-12-17",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-night-timetable",
+      "title": "밤샘 LLM 측정 3시간 27분 중 측정값이 덮는 시간은 1시간 남짓: 모델 하나에 23분에서 45분",
+      "series": "pi-llm",
+      "status": "drafting",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "llm-bench summary.csv run_id 시작 시각(2026-10-26 02:00:04~05:27:19)으로 모델별 간격 계산: llama 23:01, qwen0.8b 28:28, lfm 26:56, gemma 22:46, exaone 25:29, granite 45:07, hyperclovax 35:28, qwen3.5-2b는 끝 시각 없음. 측정 반복(pp512 5회, tg128 5회, d2048 3회)이 덮는 시간은 내가 계산한 값(7종 합 약 61분, 간격 합 12435초의 약 30%). 나머지(워밍업, 2048토큰 채우기, 로드, 냉각 대기 최대 10분)는 나눌 수 없다: 원인을 단정하지 않는다. experiments.md 5.2 냉각, 7.1 시간대 02:00~05:30, 10 llm-bench 최대 60분, 13 round1-bench 9개 작업. pi-llm-first-night·night-experiment-never-started와 겹치지 않게 '시간표' 각도로. 온도 글(pi4-llm-peak-temperature)은 링크로만.",
+      "added": "2026-12-19",
+      "added_by": "huninn"
+    },
+    {
+      "id": "baseline-monthly-remeasure",
+      "title": "기준 모델을 매달 다시 재기로 했지만 CSV에는 10월 두 밤만 있다",
+      "series": "pi-llm",
+      "status": "idea",
+      "sources": [
+        "docs/experiments.md",
+        "experiments/results/llm-bench/summary.csv"
+      ],
+      "notes": "experiments.md 3.4(Llama 3.2 1B를 매달 같은 조건으로), 4(월 1회 llama.cpp 업그레이드, 옛·새 빌드를 같은 밤에), 14(기준 모델 시계열 글감). llm-bench summary.csv에는 2026-10-26·27 줄만 있다(2026-12-19 확인). 재측정이 왜 없는지는 기록에서 확인하지 못했다: todo.md를 먼저 읽고, 확인 못 하면 이유를 지어내지 않는다. 시스템 운영기가 '재미없다'로 접혀 온 터라, 재측정이 실제로 돌아 비교값이 생긴 뒤 쓰는 편이 낫다. 우선순위 낮음.",
+      "added": "2026-12-19",
       "added_by": "huninn"
     }
   ]
