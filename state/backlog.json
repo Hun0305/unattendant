@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -386,12 +386,12 @@
       "id": "model-name-vs-file-size",
       "title": "이름은 2B인데 파일은 3.4GB: 4GB Pi에 들어갈 LLM을 이름이 아니라 파일 크기로 고른 이유",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/experiments.md",
         "experiments/results/llm-bench/summary.csv"
       ],
-      "notes": "experiments.md 3.1(크기는 이름의 B가 아니라 Q4_K_M 파일로), 3.3 뺀 모델(Gemma 4 E2B 3.4GB, Phi-4-mini 2,492MB, MoE, Kanana-2 upstream 미지원), 3.2 파일 크기 표와 summary.csv tg128 peak_rss_mb 비교. 주의: qwen3.5-2b는 파일 1,396MB인데 peak 1379.3MB로 파일보다 작다 — 문서의 MB와 CSV의 MB 단위(MB/MiB)가 같은지 확인 못 했으니 '파일보다 메모리가 작다'고 단정하지 않는다. llm-context-memory-growth가 '파일 크기만 보고 가늠하면 빗나간다'를 이미 썼으니 각도는 '모델을 고르는 기준과 빠진 모델'로. 측정 없는 설계 요약이 되면 재미없다고 반려될 수 있다.",
+      "notes": "experiments.md 3.1(크기는 이름의 B가 아니라 Q4_K_M 파일로), 3.3 뺀 모델(Gemma 4 E2B 3.4GB, Phi-4-mini 2,492MB, MoE, Kanana-2 upstream 미지원), 3.2 파일 크기 표와 summary.csv tg128 peak_rss_mb 비교. 주의: qwen3.5-2b는 파일 1,396MB인데 peak 1379.3MB로 파일보다 작다 — 문서의 MB와 CSV의 MB 단위(MB/MiB)가 같은지 확인 못 했으니 '파일보다 메모리가 작다'고 단정하지 않는다. llm-context-memory-growth가 '파일 크기만 보고 가늠하면 빗나간다'를 이미 썼으니 각도는 '모델을 고르는 기준과 빠진 모델'로. 측정 없는 설계 요약이 되면 재미없다고 반려될 수 있다. [2026-12-20] https://unattendant.dev/posts/llm-name-vs-file-size/",
       "added": "2026-12-17",
       "added_by": "huninn"
     },
