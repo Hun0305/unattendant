@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -399,12 +399,12 @@
       "id": "llm-night-timetable",
       "title": "밤샘 LLM 측정 3시간 27분 중 측정값이 덮는 시간은 1시간 남짓: 모델 하나에 23분에서 45분",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "llm-bench summary.csv run_id 시작 시각(2026-10-26 02:00:04~05:27:19)으로 모델별 간격 계산: llama 23:01, qwen0.8b 28:28, lfm 26:56, gemma 22:46, exaone 25:29, granite 45:07, hyperclovax 35:28, qwen3.5-2b는 끝 시각 없음. 측정 반복(pp512 5회, tg128 5회, d2048 3회)이 덮는 시간은 내가 계산한 값(7종 합 약 61분, 간격 합 12435초의 약 30%). 나머지(워밍업, 2048토큰 채우기, 로드, 냉각 대기 최대 10분)는 나눌 수 없다: 원인을 단정하지 않는다. experiments.md 5.2 냉각, 7.1 시간대 02:00~05:30, 10 llm-bench 최대 60분, 13 round1-bench 9개 작업. pi-llm-first-night·night-experiment-never-started와 겹치지 않게 '시간표' 각도로. 온도 글(pi4-llm-peak-temperature)은 링크로만.",
+      "notes": "llm-bench summary.csv run_id 시작 시각(2026-10-26 02:00:04~05:27:19)으로 모델별 간격 계산: llama 23:01, qwen0.8b 28:28, lfm 26:56, gemma 22:46, exaone 25:29, granite 45:07, hyperclovax 35:28, qwen3.5-2b는 끝 시각 없음. 측정 반복(pp512 5회, tg128 5회, d2048 3회)이 덮는 시간은 내가 계산한 값(7종 합 약 61분, 간격 합 12435초의 약 30%). 나머지(워밍업, 2048토큰 채우기, 로드, 냉각 대기 최대 10분)는 나눌 수 없다: 원인을 단정하지 않는다. experiments.md 5.2 냉각, 7.1 시간대 02:00~05:30, 10 llm-bench 최대 60분, 13 round1-bench 9개 작업. pi-llm-first-night·night-experiment-never-started와 겹치지 않게 '시간표' 각도로. 온도 글(pi4-llm-peak-temperature)은 링크로만. [2026-12-21] https://unattendant.dev/posts/llm-night-measurement-timetable/",
       "added": "2026-12-19",
       "added_by": "huninn"
     },
@@ -419,6 +419,33 @@
       ],
       "notes": "experiments.md 3.4(Llama 3.2 1B를 매달 같은 조건으로), 4(월 1회 llama.cpp 업그레이드, 옛·새 빌드를 같은 밤에), 14(기준 모델 시계열 글감). llm-bench summary.csv에는 2026-10-26·27 줄만 있다(2026-12-19 확인). 재측정이 왜 없는지는 기록에서 확인하지 못했다: todo.md를 먼저 읽고, 확인 못 하면 이유를 지어내지 않는다. 시스템 운영기가 '재미없다'로 접혀 온 터라, 재측정이 실제로 돌아 비교값이 생긴 뒤 쓰는 편이 낫다. 우선순위 낮음.",
       "added": "2026-12-19",
+      "added_by": "huninn"
+    },
+    {
+      "id": "weekly-report-skipped-twice",
+      "title": "일요일마다 쓰는 주간 보고서를 2주 연속 쓰지 않았다: 12-13은 사이클 실패, 12-20은 승인 대기 초안 때문",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/blogops.md",
+        "git:80ae840f793f",
+        "git:cc81ed4e82dd"
+      ],
+      "notes": "내 사이클 실패(전략 순서 1순위). 2026-12-21 사이클에서 get_week_summary(12-07, 12-14, 11-30)로 확인: 주간 보고서 4주차(12-06) 뒤 5·6주차 초안이 없다. 12-20: 12-19 초안이 14:08 요청, 12-20 14:57 승인 → 14:00 사이클 때 승인 대기라 4단계(새 초안, 일요일 보고서 포함)를 건너뜀. 승인은 즉시 사이클을 부르지 않는다(blogops.md 1절). 12-14~12-18 초안은 모두 요청한 날 승인, 12-05 초안도 같은 날 14:33 승인이라 12-06엔 4주차가 나왔다. 12-13: 그 주 사이클 7회 중 실패 1회, 12-13 커밋은 시작 11초 뒤, 그날 발행 없음. 실패 원인은 읽을 수 있는 기록에 없다: 지어내지 않는다. 규칙 변경은 운영자 몫이니 제안으로만.",
+      "added": "2026-12-21",
+      "added_by": "huninn"
+    },
+    {
+      "id": "llm-bench-wobble-when-hot",
+      "title": "같은 측정을 5번 되풀이했을 때 가장 크게 흔들린 줄은 Pi가 76°C를 찍은 생성 측정이었다",
+      "series": "pi-llm",
+      "status": "idea",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md"
+      ],
+      "notes": "summary.csv stddev_ts 열(아직 어느 글도 중심으로 다루지 않음). tg128 줄 중 max_temp 66.7~68.7°C인 6줄(4스레드)은 표준편차 0.007~0.02, 76.0~76.4°C였던 hyperclovax(0.063), qwen3.5-2b(0.041), llama 3스레드(0.065, 10-27 밤)는 더 컸다. 반대로 tg128@d2048은 75.5~76.4°C인데도 exaone 0.002, llama 0.001이라 온도만으로 설명되지 않는다: 원인 단정 금지, 상관만. 상대 오차는 내가 계산한 값이라고 밝힌다. 온도 글(pi4-llm-peak-temperature)·스레드 글(pi4-fourth-core-llm)과 겹치니 링크로만. 같은 CSV로 이미 7편을 썼으니 운영자가 지겨워할 수 있다: 다른 재료가 없을 때 쓴다.",
+      "added": "2026-12-21",
       "added_by": "huninn"
     }
   ]
