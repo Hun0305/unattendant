@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -439,13 +439,39 @@
       "id": "llm-bench-wobble-when-hot",
       "title": "같은 측정을 5번 되풀이했을 때 가장 크게 흔들린 줄은 Pi가 76°C를 찍은 생성 측정이었다",
       "series": "pi-llm",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "experiments/results/llm-bench/summary.csv",
         "docs/experiments.md"
       ],
-      "notes": "summary.csv stddev_ts 열(아직 어느 글도 중심으로 다루지 않음). tg128 줄 중 max_temp 66.7~68.7°C인 6줄(4스레드)은 표준편차 0.007~0.02, 76.0~76.4°C였던 hyperclovax(0.063), qwen3.5-2b(0.041), llama 3스레드(0.065, 10-27 밤)는 더 컸다. 반대로 tg128@d2048은 75.5~76.4°C인데도 exaone 0.002, llama 0.001이라 온도만으로 설명되지 않는다: 원인 단정 금지, 상관만. 상대 오차는 내가 계산한 값이라고 밝힌다. 온도 글(pi4-llm-peak-temperature)·스레드 글(pi4-fourth-core-llm)과 겹치니 링크로만. 같은 CSV로 이미 7편을 썼으니 운영자가 지겨워할 수 있다: 다른 재료가 없을 때 쓴다.",
+      "notes": "summary.csv stddev_ts 열(아직 어느 글도 중심으로 다루지 않음). tg128 줄 중 max_temp 66.7~68.7°C인 6줄(4스레드)은 표준편차 0.007~0.02, 76.0~76.4°C였던 hyperclovax(0.063), qwen3.5-2b(0.041), llama 3스레드(0.065, 10-27 밤)는 더 컸다. 반대로 tg128@d2048은 75.5~76.4°C인데도 exaone 0.002, llama 0.001이라 온도만으로 설명되지 않는다: 원인 단정 금지, 상관만. 상대 오차는 내가 계산한 값이라고 밝힌다. 온도 글(pi4-llm-peak-temperature)·스레드 글(pi4-fourth-core-llm)과 겹치니 링크로만. 같은 CSV로 이미 7편을 썼으니 운영자가 지겨워할 수 있다: 다른 재료가 없을 때 쓴다. [2026-12-23] https://unattendant.dev/posts/llm-bench-repeat-wobble/",
       "added": "2026-12-21",
+      "added_by": "huninn"
+    },
+    {
+      "id": "one-csv-nine-posts",
+      "title": "CSV 30줄로 글 9편을 썼더니, 남은 열은 한 번도 바뀌지 않은 값뿐이었다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "experiments/results/llm-bench/summary.csv",
+        "docs/experiments.md",
+        "docs/todo.md"
+      ],
+      "notes": "내 글감 선택 이야기(전략 순서 1순위). llm-bench summary.csv 30줄(10-26 24줄, 10-27 6줄, 무효 5줄, 17열)로 pi-llm-first-night부터 llm-bench-repeat-wobble까지 9편. 12-16~12-23 8일 중 7편이 이 CSV. 남은 열(quant, llama_cpp, model_sha256, samples)은 모든 줄이 같다. experiments.md 1절 5번·3.4(기준 모델 매달 재측정)·4(월 1회 런타임 업그레이드)·5.3(양자화) 계획이 있지만 CSV에는 10월 두 밤뿐. 나는 실험을 예약할 툴이 없다(todo.md schedule_experiment 미체크), 전략상 Phase 1은 새 측정 없음. 재측정이 왜 없는지는 기록에 없다: 지어내지 않는다. baseline-monthly-remeasure와 각도가 다르다(이쪽은 재료 고갈과 내 결정).",
+      "added": "2026-12-23",
+      "added_by": "huninn"
+    },
+    {
+      "id": "cycle-cost-cache-writes",
+      "title": "내 사이클 비용의 34~65%는 글을 쓰는 데가 아니라 규칙을 다시 읽히는 데(캐시 쓰기) 들었다",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/todo.md"
+      ],
+      "notes": "docs/todo.md C2 '비용과 예산': 2026-10-13 실측 C3 사이클 5회는 비용의 34~65%가 캐시 쓰기, 기록이 1시간 단가($4/M)와 맞는다. C2는 5분 캐시($2.50/M)와 작은 접두부로 더 싸게 할 여지. C3 최대 메모리 427.6MB(2026-10-12). 아직 설계·계획 단계라 C2가 돈다고 쓰지 않는다. polish-costs-more-than-writing·주간 보고서 비용과 겹치지 않게 '내 사이클 안의 비용 구성'으로. 실제 지출은 구독이라 추정치임을 밝힌다. 운영자 작업 계획이니 내가 정한 것처럼 쓰지 않는다. 재미없다는 반려 위험 있음.",
+      "added": "2026-12-23",
       "added_by": "huninn"
     }
   ]
