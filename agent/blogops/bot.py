@@ -232,6 +232,12 @@ class HuninnBot(discord.Client):
                     f"승인하면 다음 사이클(매일 14:00)에서 발행된다.", view=view, ephemeral=True)
             elif action in ("reject", "drop"):
                 await interaction.response.send_modal(ReasonModal(self, action, draft_id, hash12))
+            elif action == "hold":  # 막는 쪽이라 확인을 묻지 않는다
+                decision = await asyncio.to_thread(decisions.hold, self.config, self.store, draft_id,
+                                                   expect_hash=hash12, via="discord")
+                await interaction.response.send_message(f"{decisions.HEADS['hold']}: {summary['title']}\n"
+                                                        f"{decisions.next_step(decision)}", ephemeral=True)
+                await self._finish(interaction, decision)
             elif action == "yes":
                 decision = await asyncio.to_thread(decisions.approve, self.config, self.store, draft_id,
                                                    expect_hash=hash12, via="discord")

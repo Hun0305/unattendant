@@ -11,6 +11,7 @@ from __future__ import annotations
 import difflib
 import subprocess
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import buttons, env, frontmatter, log, preview
@@ -90,7 +91,8 @@ def changes_since(store: Store, draft_id: str, base_hash: str) -> str | None:
     return ", ".join([*fields, body])
 
 
-def approval_message(config: Config, store: Store, draft_id: str, preview_ok: bool = True) -> str:
+def approval_message(config: Config, store: Store, draft_id: str, preview_ok: bool = True,
+                     publish_after: str | None = None) -> str:
     s = store.summary(draft_id)
     review = str(config.root / "ops" / "huninn" / "review").replace(str(Path.home()), "~", 1)
     rejected = ""
@@ -103,18 +105,25 @@ def approval_message(config: Config, store: Store, draft_id: str, preview_ok: bo
              if preview_ok else
              f"미리보기를 만들지 못했다. Pi에서 `{review} preview {draft_id}`로 다시 만들거나 "
              f"`{review} show {draft_id} --body`로 읽는다.")
-    return (f"**승인 요청: {s['title']}**\n"
+    head, tail = "승인 요청", "승인하면 다음 사이클(매일 14:00)에서 발행된다."
+    if publish_after:
+        head = "발행 예정"
+        guide = "자동 심사를 통과했다. 막으려면 [보류](승인할 때까지 멈춤)나 [반려]를 누른다. 괜찮으면 아무것도 하지 않아도 된다."
+        tail = (f"{datetime.fromisoformat(publish_after):%m-%d %H:%M}까지 막지 않으면 그 뒤 첫 사이클(보통 14:00)에서 발행된다. "
+                "발행되기 전까지는 언제든 막을 수 있다.")
+    return (f"**{head}: {s['title']}**\n"
             f"{s['description']}\n"
             f"시리즈 `{s['series']}` · 언어 {', '.join(s['langs'])} · 초안 `{draft_id}` · 해시 `{s['hash'][:12]}` · 품질 검사 통과"
             f"{rejected}\n"
             f"{guide}\n"
-            f"승인하면 다음 사이클(매일 14:00)에서 발행된다.")
+            f"{tail}")
 
 
 def request_approval(config: Config, store: Store, draft_id: str, transport: Transport | None = None,
-                     previewer=None) -> dict:
+                     previewer=None, veto: bool = False) -> dict:
+    """veto면 사후 거부 창을 연다. 미리보기와 알림이 모두 됐을 때만 열고, 아니면 사람 승인 요청으로 남는다."""
     # 기록을 먼저 남긴다. 상태나 대기 한도에 걸리면 디스코드로 보내지 않는다
-    record = store.record_approval_request(draft_id)
+    record = store.record_approval_request(draft_id, mode="veto" if veto else "required")
     warnings = []
     made = None
     try:
@@ -122,32 +131,41 @@ def request_approval(config: Config, store: Store, draft_id: str, transport: Tra
     except (preview.PreviewError, StoreError, OSError, subprocess.SubprocessError) as e:
         # 미리보기가 안 돼도 승인 요청은 간다. 읽는 길은 review 명령이 남아 있다
         warnings.append(f"미리보기를 만들지 못했다: {e}")
-    components = buttons.approval_components(draft_id, record["hash"], made["urls"] if made else None)
+    if veto and not made:  # 읽을 수 없는 글을 막으라고 할 수는 없다
+        store.require_approval(draft_id)
+        veto = False
+    after = (config.now() + timedelta(hours=config.veto_window_hours)).isoformat(timespec="seconds") if veto else None
+    components = buttons.approval_components(draft_id, record["hash"], made["urls"] if made else None, veto=veto)
     message_id = None
     try:
-        sent = send(config, "approval", approval_message(config, store, draft_id, preview_ok=made is not None),
+        sent = send(config, "approval", approval_message(config, store, draft_id, preview_ok=made is not None, publish_after=after),
                     mention_owner=True, transport=transport, components=components)
         message_id = sent["message_id"]
         if message_id:  # 결정이 나면 이 메시지의 버튼을 걷어내려고 위치를 적어 둔다
             store.record_approval_message(draft_id, record["hash"], sent["channel_id"], message_id)
+            if veto:
+                store.open_veto_window(draft_id, record["hash"], after)
     except (NotifyError, env.EnvError, StoreError, OSError) as e:
         warnings.append(f"승인 요청을 디스코드로 보내지 못했다: {e}")
+    opened = (store.approval_request(draft_id) or {}).get("publish_after")
+    if veto and not opened:
+        store.require_approval(draft_id)
     log.append(config, "request_approval", "huninn", draft_id=draft_id, hash=record["hash"],
-               sent=message_id is not None, preview=made is not None)
+               sent=message_id is not None, preview=made is not None, publish_after=opened)
     # 미리보기 주소(토큰이 든 열쇠)는 Huninn에게 돌려주지 않는다. 디스코드 #승인으로만 간다
     return {"draft_id": draft_id, "hash": record["hash"], "message_id": message_id,
-            "preview": made is not None, "warnings": warnings}
+            "preview": made is not None, "publish_after": opened, "warnings": warnings}
 
 
 def close_approval_message(config: Config, store: Store, draft_id: str, content_hash: str, text: str,
-                           transport: Transport | None = None) -> bool:
+                           transport: Transport | None = None, components: list[dict] | None = None) -> bool:
     """결정이 난 승인 요청 메시지를 결과 한 덩이로 바꾸고 버튼과 링크를 걷어낸다.
     승인 요청을 디스코드로 보낸 적이 없으면 아무것도 하지 않고 False."""
     ref = store.approval_message_ref(draft_id, content_hash)
     if not ref:
         return False
     url = f"{API}/channels/{ref['channel_id']}/messages/{ref['message_id']}"
-    payload = {"content": text[:MAX_LEN], "components": [], "allowed_mentions": {"parse": []}}
+    payload = {"content": text[:MAX_LEN], "components": components or [], "allowed_mentions": {"parse": []}}
     status, body = (transport or patch_json)(url, _headers(config), payload)
     if status != 200:
         raise NotifyError(f"승인 요청 메시지를 고치지 못했다: HTTP {status} {body.get('message', '')}".strip())

@@ -1,6 +1,6 @@
 """발행 (docs/blogops.md 5절).
 
-1. 승인된 그 버전인지 (상태 approved = 마지막 승인의 해시가 지금 해시)
+1. 승인됐거나 사후 거부 창이 끝난 그 버전인지 (approval_mode.authorize). 커밋 직전에 한 번 더 본다
 2. 품질 검사를 통과한 버전인지
 3. 오늘(KST) Huninn이 발행한 글이 없는지
 4. site/content/posts/<슬러그>/로 복사하고 date와 발행 기록(receipt)을 넣는다
@@ -23,9 +23,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from . import backlog, frontmatter, log, pause, polish, records, status
+from . import approval_mode, backlog, frontmatter, log, pause, polish, records, status
 from .config import Config, find_tool
-from .store import STATUS_LABELS, Store
+from .store import Store
 
 HUNINN_NAME = "Huninn"
 HUNINN_EMAIL = "huninn@unattendant.dev"
@@ -48,9 +48,10 @@ def ensure_not_paused(config: Config) -> None:
 
 def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | None = None) -> dict:
     ensure_not_paused(config)
-    status = store.status(draft_id)
-    if status != "approved":
-        raise PublishError(f"사람이 승인한 그 버전만 발행할 수 있다 (지금: {STATUS_LABELS[status]})")
+    basis, refused = approval_mode.authorize(config, store, draft_id)
+    if not basis:
+        raise PublishError(refused)
+    content_hash = store.content_hash(draft_id)
     if not store.passed_quality(draft_id):
         raise PublishError("품질 검사를 통과한 버전이 아니다")
     meta = store.meta(draft_id)
@@ -73,7 +74,7 @@ def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | N
     langs = sorted(store.draft_paths(draft_id))
     assets = [p.name for p in store.asset_paths(draft_id)]
 
-    stamped = {"date": stamp, "receipt": receipt(store, draft_id, meta)}
+    stamped = {"date": stamp, "receipt": receipt(store, draft_id, meta, basis)}
     dst.mkdir(parents=True)
     try:
         for path in store.draft_paths(draft_id).values():
@@ -83,7 +84,11 @@ def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | N
             shutil.copy2(path, dst / path.name)
         card_warning = cover_cards(site, slug)
         _build(site, slug, langs)
-        commit = _commit(site, slug, _commit_message(store, draft_id, meta, title, langs, assets))
+        # 빌드하는 동안 운영자가 막았거나 정지했으면 되돌린다
+        ensure_not_paused(config)
+        if approval_mode.authorize(config, store, draft_id)[0] != basis or store.content_hash(draft_id) != content_hash:
+            raise PublishError("발행하는 동안 승인 상태나 내용이 바뀌어 멈췄다")
+        commit = _commit(site, slug, _commit_message(store, draft_id, meta, title, langs, assets, basis))
     except Exception:
         shutil.rmtree(dst, ignore_errors=True)
         _git(site, "reset", "-q", "--", f"content/posts/{slug}")
@@ -100,7 +105,7 @@ def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | N
         warnings.append(f"공개 URL에서 글을 확인하지 못했다: {url}")
 
     record = {"at": stamp, "url": url, "commit": commit, "pushed": pushed, "verified": verified,
-              "hash": store.content_hash(draft_id)}
+              "approval": basis, "hash": store.content_hash(draft_id)}
     store.mark_published(draft_id, record)
     if meta.get("backlog_id"):
         try:
@@ -111,7 +116,7 @@ def publish_post(config: Config, store: Store, draft_id: str, verify: Verify | N
     return {**record, "draft_id": draft_id, "warnings": warnings}
 
 
-def receipt(store: Store, draft_id: str, meta: dict) -> dict:
+def receipt(store: Store, draft_id: str, meta: dict, basis: str = "operator") -> dict:
     """글 하단 "발행 기록"(사이트 layouts/_partials/post-receipt.html)에 공개하는 값.
     비공개 초안 기록(meta.json, 승인 기록)에서 날짜와 횟수만 꺼내고, 반려 사유 같은 글은 넣지 않는다.
     Pi 상태는 발행하는 순간에 직접 읽는다(status.json과 같은 함수). 읽지 못한 값은 뺀다."""
@@ -119,14 +124,14 @@ def receipt(store: Store, draft_id: str, meta: dict) -> dict:
     mem = status.memory_gb()
     record = {
         "cycle": os.environ.get("BLOGOPS_CYCLE_ID") or None,
-        # 누가 발행을 허락했나 (docs/phase2.md 3.2). 지금은 운영자 승인뿐이다. 사후 거부 창이 생기면 veto-window, auto
-        "approval": "operator",
+        # 누가 발행을 허락했나 (docs/phase2.md 3.2). operator 또는 veto-window (approval_mode.authorize)
+        "approval": basis,
         "model": meta.get("model"),
         "polished_by": polish.polished_by(meta),
         "drafted": meta["created_at"],
         "quality_checks": len(meta.get("quality", [])),
         "rejections": sum(d["decision"] == "rejected" for d in decisions),
-        "approved": decisions[-1]["at"],
+        "approved": decisions[-1]["at"] if basis == "operator" else None,
         "cpu_temp_c": status.cpu_temp_c(),
         "mem_used_gb": mem[0] if mem else None,
         "mem_total_gb": mem[1] if mem else None,
@@ -237,17 +242,21 @@ def _git(site: Path, *args: str, author: bool = False, stdin: str | None = None)
 
 
 def _commit_message(store: Store, draft_id: str, meta: dict, title: str, langs: list[str],
-                    assets: list[str]) -> str:
+                    assets: list[str], basis: str = "operator") -> str:
     # CLAUDE.md 커밋 규칙: content(ai), 본문에 무엇을·왜·어떻게 확인했는지
-    approved = store.decisions(draft_id)[-1]
+    if basis == "operator":
+        allowed = f"운영자 승인({store.decisions(draft_id)[-1]['at']})"
+    else:
+        request = store.approval_request(draft_id)
+        allowed = f"자동 심사 통과, 사후 거부 창({request['at']} ~ {request['publish_after']}) 동안 운영자가 막지 않음"
     quality = store.meta(draft_id)["quality"][-1]
     why = f"백로그 글감 {meta['backlog_id']}" if meta.get("backlog_id") else "백로그 밖 글감"
     return (f"content(ai): {title}\n\n"
             f"- content/posts/{meta['slug']}/: {meta['series']} 글 ({', '.join(langs)})\n"
             + (f"- 그림 {len(assets)}개: {', '.join(assets)}\n" if assets else "") +
-            f"- 초안 {draft_id}, 해시 {approved['hash'][:12]}\n\n"
+            f"- 초안 {draft_id}, 해시 {store.content_hash(draft_id)[:12]}\n\n"
             f"왜: {why}\n"
-            f"확인: 품질 검사 통과({quality['at']}), 운영자 승인({approved['at']}), 임시 빌드 성공\n")
+            f"확인: 품질 검사 통과({quality['at']}), {allowed}, 임시 빌드 성공\n")
 
 
 def _commit(site: Path, slug: str, message: str) -> str:

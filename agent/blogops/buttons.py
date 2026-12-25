@@ -5,6 +5,7 @@ notify가 REST로 메시지를 보낼 때 버튼 정보(components)를 붙이고
 
 custom_id = bo:<동작>:<초안ID>:<해시 12자>   (디스코드 한도 100자. 슬러그 60자여도 93자)
     approve·reject·drop  메시지의 버튼    승인 / 반려(사유 입력) / 접기(반려 + 보류 + 글감 blocked)
+    hold                 사후 거부 창 멈추기 (사람 승인으로 돌린다)
     yes·no               승인 확인 메시지  확정 / 취소
 해시는 버튼이 만들어질 때 사람이 보게 될 초안의 버전이다. 눌렀을 때 초안이 바뀌었으면 거부한다.
 """
@@ -13,15 +14,15 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-ACTIONS = ("approve", "reject", "drop", "yes", "no")
-CUSTOM_ID_TEMPLATE = (r"bo:(?P<action>approve|reject|drop|yes|no)"
+ACTIONS = ("approve", "reject", "drop", "hold", "yes", "no")
+CUSTOM_ID_TEMPLATE = (r"bo:(?P<action>approve|reject|drop|hold|yes|no)"
                       r":(?P<draft>\d{8}-[a-z0-9]+(?:-[a-z0-9]+)*):(?P<hash>[0-9a-f]{12})")
 CUSTOM_ID_RE = re.compile(CUSTOM_ID_TEMPLATE)
 HASH_LEN = 12
 
 PRIMARY, SECONDARY, SUCCESS, DANGER, LINK = 1, 2, 3, 4, 5  # 디스코드 버튼 스타일
-LABELS = {"approve": "승인", "reject": "반려", "drop": "접기", "yes": "승인 확정", "no": "취소"}
-STYLES = {"approve": SUCCESS, "reject": DANGER, "drop": SECONDARY, "yes": SUCCESS, "no": SECONDARY}
+LABELS = {"approve": "승인", "reject": "반려", "drop": "접기", "hold": "보류", "yes": "승인 확정", "no": "취소"}
+STYLES = {"approve": SUCCESS, "reject": DANGER, "drop": SECONDARY, "hold": SECONDARY, "yes": SUCCESS, "no": SECONDARY}
 
 
 def custom_id(action: str, draft_id: str, content_hash: str) -> str:
@@ -39,7 +40,8 @@ def parse(value: str) -> Optional[tuple[str, str, str]]:
     return (match["action"], match["draft"], match["hash"]) if match else None
 
 
-def approval_components(draft_id: str, content_hash: str, preview_urls: Optional[dict] = None) -> list[dict]:
+def approval_components(draft_id: str, content_hash: str, preview_urls: Optional[dict] = None,
+                        veto: bool = False) -> list[dict]:
     """#승인 메시지 아래 버튼 한 줄: [미리보기] [영어판] [승인] [반려] [접기] (최대 5개)."""
     row = []
     urls = preview_urls or {}
@@ -47,7 +49,7 @@ def approval_components(draft_id: str, content_hash: str, preview_urls: Optional
         row.append({"type": 2, "style": LINK, "label": "미리보기", "url": urls["ko"]})
     if urls.get("en"):
         row.append({"type": 2, "style": LINK, "label": "영어판", "url": urls["en"]})
-    for action in ("approve", "reject", "drop"):
+    for action in (("hold",) if veto else ()) + ("approve", "reject", "drop"):
         row.append({"type": 2, "style": STYLES[action], "label": LABELS[action],
                     "custom_id": custom_id(action, draft_id, content_hash)})
-    return [{"type": 1, "components": row}]
+    return [{"type": 1, "components": row[i:i + 5]} for i in range(0, len(row), 5)]  # 한 줄에 5개까지

@@ -1,0 +1,6 @@
+{
+  "ops-log": "required",
+  "weekly-report": "required",
+  "pi-llm": "required",
+  "pi-vision": "required"
+}

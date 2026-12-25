@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import backlog, frontmatter, indexnow, log, notify, publish, records
+from . import approval_mode, backlog, frontmatter, indexnow, log, notify, publish, records
 from .config import Config
 from .env import EnvError
 from .fileio import write_atomic
@@ -153,6 +153,12 @@ def unpublish_post(config: Config, store: Store, slug: str, reason: str, *, via:
               "verified": verified, "reason": reason, "by": "operator", "via": via, "draft_id": draft_id}
     if draft_id:
         store.mark_unpublished(draft_id, {k: record[k] for k in ("at", "reason", "via", "commit")})
+        series = store.meta(draft_id)["series"]
+        if approval_mode.effective(config, series) != "required":
+            problem = approval_mode.alert(config, approval_mode.demote(
+                config, store, series, f"운영자가 발행된 글 `{slug}`를 내렸다", by="operator"), transport)
+            if problem:
+                warnings.append(problem)
         backlog_id = store.meta(draft_id).get("backlog_id")
         if backlog_id:
             try:

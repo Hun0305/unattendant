@@ -173,7 +173,8 @@ def run_model(config: Config, prompt: str, review_model: str, runner: Optional[p
     return parse_output(out)
 
 
-def shadow(config: Config, store: Store, draft_id: str, runner: Optional[polish.Runner] = None) -> Optional[dict]:
+def shadow(config: Config, store: Store, draft_id: str, runner: Optional[polish.Runner] = None,
+           enforced: bool = False) -> Optional[dict]:
     """지금 판을 심사해 기록한다. 어떤 오류도 밖으로 내보내지 않는다."""
     started, review_model = time.monotonic(), None
     try:
@@ -192,7 +193,7 @@ def shadow(config: Config, store: Store, draft_id: str, runner: Optional[polish.
         entry = {"at": store._ts(), "hash": current, "model": review_model}
         result, used = run_model(config, build_prompt(config, build_input(config, store, draft_id, text, entry["at"])),
                                  review_model, runner)
-        entry.update(judge(result), notes=notes(store.meta(draft_id).get("series"), text), usage=used)
+        entry.update(judge(result), notes=notes(store.meta(draft_id).get("series"), text), usage=used, enforced=enforced)
         store.record_ai_review(draft_id, entry)
         log.append(config, "ai_review", "huninn", draft_id=draft_id, hash=current, model=review_model,
                    status="done", verdict=entry["verdict"])
@@ -208,6 +209,33 @@ def shadow(config: Config, store: Store, draft_id: str, runner: Optional[polish.
         except Exception as log_error:
             print(f"ai_review: 실패를 기록하지 못했다: {log_error}", file=sys.stderr)
         return None
+
+
+def enforce(config: Config, store: Store, draft_id: str, runner: Optional[polish.Runner] = None) -> Optional[dict]:
+    """veto 모드의 심사. 지금 판의 결과를 돌려주고, 심사하지 못했으면 None (부른 쪽이 사람 승인으로 돌린다)."""
+    if not enabled(config):
+        return None
+    current, review_model = store.content_hash(draft_id), model(config)
+    for e in reversed(reviews(store, draft_id)):
+        if e["hash"] == current and e["model"] == review_model:
+            return e
+    return shadow(config, store, draft_id, runner, enforced=True)
+
+
+def draft_failures(store: Store, draft_id: str) -> int:
+    return len({e["hash"] for e in reviews(store, draft_id) if e.get("enforced") and e["verdict"] == "fail"})
+
+
+def series_failures(store: Store, series: str) -> int:
+    """이 시리즈에서 veto 심사가 마지막으로 통과한 뒤 이어진 불통과 수."""
+    entries = sorted((e for d in store.list_drafts() if d["series"] == series
+                      for e in reviews(store, d["draft_id"]) if e.get("enforced")), key=lambda e: e["at"])
+    count = 0
+    for e in reversed(entries):
+        if e["verdict"] != "fail":
+            break
+        count += 1
+    return count
 
 
 def _ledger(config: Config, draft_id: str, review_model: str, started: float, **extra) -> None:

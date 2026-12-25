@@ -22,8 +22,8 @@ import difflib
 import json
 import sys
 
-from . import decisions, frontmatter, health, pause, preview, publish, status, unpublish
-from .config import Config
+from . import approval_mode, decisions, frontmatter, health, pause, preview, publish, status, unpublish
+from .config import SERIES, Config
 from .store import STATUS_LABELS, Store, StoreError
 
 
@@ -145,6 +145,23 @@ def _cmd_reject(store: Store, args) -> None:
     _finish(store, decision)
 
 
+def _cmd_hold(store: Store, args) -> None:
+    decision = decisions.hold(store.config, store, args.draft_id)
+    print(f"보류했다: {args.draft_id}. {decisions.next_step(decision)}")
+    _finish(store, decision)
+
+
+def _cmd_mode(store: Store, args) -> None:
+    if args.restore:
+        done = approval_mode.restore(store.config, args.restore)
+        print(f"{args.restore}: " + ("내린 기록을 지웠다" if done else "내려간 적이 없다"))
+    for row in approval_mode.overview(store.config):
+        note = f"  (설정은 {row['configured']}, 내려감: {row['demoted'].get('reason')})" if row["demoted"] else ""
+        print(f"{row['series']:<14} {row['effective']}{note}")
+    print(f"올리기는 {approval_mode.config_path(store.config)}를 고쳐 커밋한다. "
+          "기준(게이트 3a)은 python -m blogops.ai_review report")
+
+
 def _cmd_receipts(store: Store, args) -> None:
     # 사이트 글을 고치는 것은 운영자가 한다(공개된 글이 바뀌므로). 여기서는 front matter에 넣을 줄만 보인다
     found = 0
@@ -221,6 +238,10 @@ def main(argv=None) -> int:
                    help="--drop과 같이: 이 초안만 접고 글감은 그대로 둔다. 같은 글감을 다른 초안이 이어 쓸 때")
     p.add_argument("--process", action="store_true",
                    help="글이 아니라 절차 때문에 반려한다 (자동 심사 일치율에서 뺀다)")
+    p = sub.add_parser("hold", help="사후 거부 창을 멈추고 사람 승인으로 돌리기")
+    p.add_argument("draft_id")
+    p = sub.add_parser("mode", help="시리즈별 발행 모드 보기, 자동으로 내려간 모드 되돌리기")
+    p.add_argument("--restore", metavar="시리즈", choices=SERIES)
     sub.add_parser("receipts", help="발행 기록이 빠진 발행 글의 기록 (보이기만 한다)")
     p = sub.add_parser("pause", help="발행 멈추기 (사유 필수)")
     p.add_argument("reason")
@@ -233,7 +254,7 @@ def main(argv=None) -> int:
 
     store = Store(Config.from_env())
     handler = {"status": _cmd_status, "list": _cmd_list, "show": _cmd_show, "diff": _cmd_diff, "preview": _cmd_preview,
-               "approve": _cmd_approve, "reject": _cmd_reject, "receipts": _cmd_receipts,
+               "approve": _cmd_approve, "reject": _cmd_reject, "receipts": _cmd_receipts, "hold": _cmd_hold, "mode": _cmd_mode,
                "pause": _cmd_pause, "resume": _cmd_resume, "unpublish": _cmd_unpublish}[args.command]
     try:
         handler(store, args)

@@ -62,6 +62,43 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(self.store.status(draft_id), "published")
         self.assertEqual(backlog.items(self.config, "published")[0]["id"], "naming")
 
+    def veto_ready(self):
+        (self.config.root / "ops" / "huninn").mkdir(parents=True, exist_ok=True)
+        (self.config.root / "ops" / "huninn" / "approval-mode.json").write_text('{"ops-log": "veto"}')
+        draft_id = self.store.create_draft(slug="naming", series="ops-log", ko=KO, backlog_id="naming")
+        self.store.record_quality(draft_id, True, [])
+        self.store.record_approval_request(draft_id, mode="veto")
+        self.store.open_veto_window(draft_id, self.store.content_hash(draft_id), "2026-01-01T00:00:00+09:00")
+        return draft_id
+
+    def test_publish_after_veto_window(self):
+        draft_id = self.veto_ready()
+        with mock.patch("blogops.health.unit_state", return_value="active"):
+            result = publish.publish_post(self.config, self.store, draft_id, verify=ok)
+        self.assertEqual(result["approval"], "veto-window")
+        fields, _ = frontmatter.parse((self.site / "content/posts/naming/index.ko.md").read_text(encoding="utf-8"))
+        self.assertEqual(fields["receipt"]["approval"], "veto-window")
+        self.assertNotIn("approved", fields["receipt"])  # 사람이 승인한 것처럼 보이지 않게
+        body = git(self.site, "log", "-1", "--format=%b").stdout
+        self.assertIn("사후 거부 창", body)
+        self.assertNotIn("운영자 승인", body)
+
+    def test_veto_during_build_rolls_back(self):
+        draft_id, real = self.veto_ready(), publish._build
+        before = self.head(self.site)
+
+        def build(*args):
+            real(*args)
+            self.store.record_decision(draft_id, "rejected", reason="잠깐")
+
+        with mock.patch("blogops.health.unit_state", return_value="active"), \
+                mock.patch("blogops.publish._build", side_effect=build), self.assertRaises(PublishError):
+            publish.publish_post(self.config, self.store, draft_id, verify=ok)
+        self.assertEqual(self.store.status(draft_id), "rejected")
+        self.assertEqual(self.head(self.site), before)
+        self.assertFalse((self.site / "content/posts/naming").exists())
+        self.assertFalse((self.site / "public/posts/naming/index.html").exists())
+
     def test_receipt(self):
         draft_id = self.store.create_draft(slug="naming", series="ops-log", ko=KO, backlog_id="naming",
                                            model="claude-sonnet-5-5")
