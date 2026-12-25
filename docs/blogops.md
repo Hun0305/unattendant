@@ -342,7 +342,7 @@ request_approval ─▶ Hugo로 초안을 포함한 사이트 전체를 빌드 �
 - `HOME=~/.config/huninn/agy`(사람용 `~/.gemini`와 분리), 빈 임시 폴더에서, `--sandbox --disable-slash-commands --output-format json --json-schema <제목·요약·본문·changes> --print-timeout 840s`, `--settings`로 모든 툴 deny(셸·파일·웹·MCP. `--sandbox`만으로는 막히지 않았다), `AGY_CLI_DISABLE_AUTO_UPDATE=1`
 - 환경변수는 `HOME`, `PATH`, `LANG`만 새로 만든다. 디스코드·Claude 토큰은 넘기지 않는다. blogops 툴(MCP)도 주지 않는다
 - 지시문: `ops/huninn/polish-prompt.md` (바꿔도 되는 것, 그대로 둘 것, 돌려줄 JSON)
-- 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-carbon-high`. effort는 모델 이름에 붙는다: low·medium·high). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
+- 모델: `BLOGOPS_POLISH_MODEL`(기본 `gemini-4-hydrogen-high`. 2026-12-24까지 `gemini-4-carbon-high`, 바꾼 이유는 engines.md 9절. effort는 모델 이름에 붙는다: low·medium·high). 켜기: `BLOGOPS_POLISH=agy` (기본 꺼짐)
 - agy 제한 시간은 14분(`--print-timeout 840s`), claude의 MCP 툴 제한은 15분(`MCP_TOOL_TIMEOUT`)이다. 2026-12-01 본문 2,876자로 잰 값: medium 240초(첫 사이클), high 355초. 시간은 글 길이에 거의 비례해서 본문 상한(6,000자)·high면 12분쯤이다(처음 값 5분·6분)
 - `polish_draft` 결과에 `diff`를 붙인다: 제목·요약 전후, 본문 문장 단위의 `added`·`removed`와 고친·그대로인 문장 수. 반영은 자동이지만 Claude가 요약에 무엇이 바뀌었는지 정확히 적게 한다
 

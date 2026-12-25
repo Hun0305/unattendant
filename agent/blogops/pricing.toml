@@ -76,3 +76,22 @@ from = "2026-12-01"
 input = 4.00
 output = 20.00
 cache_read = 0.20
+
+# 확인: aistudio.google.com/docs/pricing (2026-12-25). 두 모델의 단가가 같다. 적용 시작일은 적혀 있지 않아
+# 처음 쓴 날로 둔다. 2027-01-12부터 Gemini 4 모델은 캐시 쓰기도 받는다(입력의 1.25배). agy가 캐시 쓰기 토큰을
+# 따로 알려 주는지 보고 그때 행을 더한다
+[[price]]
+provider = "google"
+model = "gemini-4-hydrogen"
+from = "2026-12-25"
+input = 1.50
+output = 7.50
+cache_read = 0.075
+
+[[price]]
+provider = "google"
+model = "gemini-helium"
+from = "2026-12-25"
+input = 1.50
+output = 7.50
+cache_read = 0.075

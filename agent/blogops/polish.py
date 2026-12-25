@@ -1,12 +1,12 @@
 """초안 다듬기: Claude가 쓴 한국어 초안을 agy(Gemini)로 다듬는다 (docs/blogops.md 13절, docs/engines.md 8절).
 
-흐름 (한 초안에 대해. 2026-12-01 운영자 결정: 나가는 글은 언제나 Carbon이 마지막으로 다듬은 판이다)
+흐름 (한 초안에 대해. 2026-12-01 운영자 결정: 나가는 글은 언제나 Gemini가 마지막으로 다듬은 판이다)
 1. polish_draft: 한국어판 제목·요약·본문을 agy에 넘겨 다듬은 판을 받는다. 받은 판을 원본과 대조해
    (숫자, 링크, 코드, 그림, 분량) 통과하면 바로 반영한다(update_draft와 같은 경로, 품질 검사부터 다시).
    Claude가 반영 여부를 고르지 않는다. 받은 판은 초안 폴더 polish/에 남긴다.
 2. 대조에 걸리거나 agy가 실패하면(시간 초과·인증·쿼터) 보류: 승인을 요청하지 않고 #긴급으로 알린 뒤
    다음 사이클에 다시 한다. 같은 판은 하루 한 번만 agy에 넘긴다(high는 한 번에 최대 14분).
-3. 다듬기를 켜 둔 동안(BLOGOPS_POLISH=agy)에는 지금 판이 Carbon이 반영한 판 그대로여야 승인을 요청할 수 있다.
+3. 다듬기를 켜 둔 동안(BLOGOPS_POLISH=agy)에는 지금 판이 Gemini가 다듬어 반영한 판 그대로여야 승인을 요청할 수 있다.
    반영 뒤에 고치면(품질 검사 수정, 반려 반영) 다시 polish_draft를 거친다.
 
 agy는 글만 받아 글만 돌려주는 용도다. blogops 툴을 주지 않고, 빈 임시 폴더에서, Huninn 전용 HOME으로,
@@ -29,7 +29,8 @@ from . import env, log, quality, usage
 from .config import Config, find_tool
 from .store import Store, StoreError
 
-DEFAULT_MODEL = "gemini-4-carbon-high"  # BLOGOPS_POLISH_MODEL로 바꾼다 (agy models)
+# 2026-12-24에 gemini-4-carbon-*가 agy 모델 목록에서 사라져 다듬기가 멈췄다. 고른 근거는 docs/engines.md 9절
+DEFAULT_MODEL = "gemini-4-hydrogen-high"  # BLOGOPS_POLISH_MODEL로 바꾼다 (agy models)
 TIMEOUT = 14 * 60  # agy --print-timeout. cycle.py의 MCP 툴 제한(15분)보다 짧다.
 # 2026-12-01 본문 2,876자: medium 240초(thinking 16.5k), high 355초(thinking 30.5k). 본문 상한(6,000자)·high면 12분쯤이다
 MAX_TRIES_PER_VERSION = 1  # 같은 판을 하루(사이클)에 agy에 넘기는 횟수. high는 길어서 두 번이면 사이클 25분을 넘는다
@@ -90,9 +91,9 @@ def agy_home() -> Path:
 
 
 def _ledger(config: Config, draft_id: str, polish_model: str, *, tokens: dict | None = None, ok: bool = True,
-            error_kind: str | None = None, ms: int | None = None) -> None:
+            error_kind: str | None = None, ms: int | None = None, purpose: str = "polish") -> None:
     """API 사용 장부 (docs/phase2.md 2절). agy는 Google AI Pro 구독 쿼터로 돈다"""
-    usage.record(config, provider="google", api="agy", purpose="polish", model=polish_model, billing="subscription",
+    usage.record(config, provider="google", api="agy", purpose=purpose, model=polish_model, billing="subscription",
                  tokens=tokens, cycle=os.environ.get("BLOGOPS_CYCLE_ID"), draft_id=draft_id, ok=ok,
                  error_kind=error_kind, ms=ms)
 
@@ -144,15 +145,15 @@ def compare(original: dict, polished: dict, config: Config) -> list[str]:
 
 # ── agy 실행 ─────────────────────────────────────────
 
-def command(prompt: str, polish_model: str) -> list[str]:
+def command(prompt: str, polish_model: str, schema: dict | None = None, timeout: int = TIMEOUT) -> list[str]:
     binary = os.environ.get("HUNINN_AGY") or find_tool("agy")
     if not binary:
         raise PolishError("agy가 없다")
     return [binary, "-p", prompt,
             "--model", polish_model,
             "--output-format", "json",
-            "--json-schema", json.dumps(SCHEMA),
-            "--print-timeout", f"{TIMEOUT}s",
+            "--json-schema", json.dumps(schema or SCHEMA),
+            "--print-timeout", f"{timeout}s",
             "--sandbox",
             "--settings", json.dumps(SETTINGS),
             "--disable-slash-commands"]
@@ -311,7 +312,7 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
         raise PolishError(f"다듬을 수 없는 상태다: {status}")
     current = store.content_hash(draft_id)
     if gate(store, draft_id) is None:
-        raise PolishError("지금 판은 이미 Carbon이 다듬어 반영한 판이다. check_quality와 request_approval로 간다")
+        raise PolishError("지금 판은 이미 Gemini가 다듬어 반영한 판이다. check_quality와 request_approval로 간다")
     # 하루 한 번 규칙은 실패한 시도(failed, mismatch)만 센다. 예전 흐름의 proposed·skipped 기록은 시도가 아니다
     today = [e for e in _entries(store, draft_id) if e.get("from_hash") == current and e["at"][:10] == _today(store)
              and e.get("status") in ("failed", "mismatch")]
@@ -379,13 +380,13 @@ def polish_draft(config: Config, store: Store, draft_id: str, runner: Optional[R
 
 
 def gate(store: Store, draft_id: str) -> Optional[str]:
-    """승인을 요청할 수 없으면 그 이유. 다듬기가 꺼져 있거나 지금 판이 Carbon이 반영한 판이면 None."""
+    """승인을 요청할 수 없으면 그 이유. 다듬기가 꺼져 있거나 지금 판이 Gemini가 다듬어 반영한 판이면 None."""
     if not enabled(store.config):
         return None
     current = store.content_hash(draft_id)
     if any(e.get("status") == "applied" and e.get("to_hash") == current for e in _entries(store, draft_id)):
         return None
-    return ("나가는 글은 Carbon이 마지막으로 다듬은 판이어야 한다. polish_draft를 부른다 "
+    return ("나가는 글은 Gemini가 마지막으로 다듬은 판이어야 한다. polish_draft를 부른다 "
             "(반영 뒤에 고쳤다면 다시). 실패해 보류됐다면 승인을 요청하지 않는다")
 
 
