@@ -27,6 +27,7 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DRAFT_ID_RE = re.compile(r"^\d{8}-[a-z0-9]+(?:-[a-z0-9]+)*$")
 LANGS = ("ko", "en")
 ASSET_SUFFIXES = (".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif")  # 초안에 둘 수 있는 그림
+REASON_KINDS = ("content", "process")  # 반려가 글 때문인지 절차 때문인지. 절차는 자동 심사 일치율에서 뺀다
 HISTORY_DIR = "history"  # 고치기 전 판 (review diff)
 
 STATUS_LABELS = {
@@ -303,6 +304,13 @@ class Store:
             meta.setdefault("polish", []).append(entry)
             _write_json(self._dir(draft_id) / "meta.json", meta)
 
+    def record_ai_review(self, draft_id: str, entry: dict) -> None:
+        # 자동 심사 결과 (ai_review.py). 내용(해시)과 상태는 바꾸지 않는다
+        with self._lock():
+            meta = self.meta(draft_id)
+            meta.setdefault("ai_review", []).append(entry)
+            _write_json(self._dir(draft_id) / "meta.json", meta)
+
     def draft_dir(self, draft_id: str) -> Path:
         return self._dir(draft_id)
 
@@ -379,11 +387,14 @@ class Store:
     # ── 쓰기 (사람: review 명령) ──────────────────────────
 
     def record_decision(self, draft_id: str, decision: str, reason: Optional[str] = None,
-                        by: str = "operator", via: str = "cli", expect_hash: Optional[str] = None) -> dict:
+                        by: str = "operator", via: str = "cli", expect_hash: Optional[str] = None,
+                        reason_kind: str = "content") -> dict:
         """expect_hash: 사람이 본 버전의 해시(앞부분만 가능). 지금 해시와 다르면 거부한다.
         디스코드 버튼처럼 본 시점과 누른 시점 사이에 초안이 바뀔 수 있는 곳에서 쓴다."""
         if decision not in ("approved", "rejected"):
             raise StoreError(f"결정은 approved 또는 rejected다: {decision!r}")
+        if reason_kind not in REASON_KINDS:
+            raise StoreError(f"반려 종류는 {', '.join(REASON_KINDS)} 중 하나다: {reason_kind!r}")
         with self._lock():
             status = self.status(draft_id)
             h = self.content_hash(draft_id)
@@ -402,6 +413,7 @@ class Store:
             record = {"at": self._ts(), "decision": decision, "hash": h, "by": by, "via": via}
             if decision == "rejected":
                 record["reason"] = reason.strip()
+                record["reason_kind"] = reason_kind
             data = _read_json(self._approval_path(draft_id), {"draft_id": draft_id, "decisions": []})
             data["decisions"].append(record)
             _write_json(self._approval_path(draft_id), data)

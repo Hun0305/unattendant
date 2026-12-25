@@ -170,6 +170,7 @@ class BotTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.status(self.draft_id), "rejected")
         record = self.store.decisions(self.draft_id)[-1]
         self.assertEqual((record["reason"], record["via"]), ("출처가 없다", "discord"))
+        self.assertEqual(record["reason_kind"], "content")  # 고르지 않으면 내용
         self.assertIn("반려함", sub.response.sent[0]["content"])
         self.assertTrue(sub.response.sent[0]["ephemeral"])
         self.assertIn("반려함", self.http.call_args.args[2]["content"])
@@ -226,6 +227,13 @@ class BotTest(unittest.IsolatedAsyncioTestCase):
         sub = interaction(OWNER)
         await modal.on_submit(sub)
         self.assertEqual(self.store.decisions(self.draft_id)[-1]["reason"], "문장이 어색하다")
+
+    async def test_modal_records_process_rejection(self):
+        modal = bot_module.ReasonModal(self.bot, "reject", self.draft_id, self.h12)
+        modal.reason.component._refresh_state(None, {"value": "흐름이 바뀌었다"})
+        modal.kind.component._refresh_state(None, {"values": ["process"]})
+        await modal.on_submit(interaction(OWNER))
+        self.assertEqual(self.store.decisions(self.draft_id)[-1]["reason_kind"], "process")
 
     async def test_reason_for_stale_draft_is_refused(self):
         self.store.update_draft(self.draft_id, note="고침", ko={"body": good_body("덧붙임.")})

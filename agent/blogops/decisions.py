@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from . import backlog, env, log, notify, ondemand, preview
+from . import ai_review, backlog, env, log, notify, ondemand, preview
 from .config import Config
 from .httpjson import Transport
 from .store import STATUS_LABELS, Store, StoreError
@@ -67,7 +67,8 @@ def approve(config: Config, store: Store, draft_id: str, *, expect_hash: Optiona
 
 
 def reject(config: Config, store: Store, draft_id: str, reason: str, *, drop: bool = False,
-           keep_backlog: bool = False, expect_hash: Optional[str] = None, via: str = "cli") -> Decision:
+           keep_backlog: bool = False, expect_hash: Optional[str] = None, via: str = "cli",
+           reason_kind: str = "content") -> Decision:
     if keep_backlog and not drop:
         raise StoreError("글감을 그대로 두는 것은 접을 때만 뜻이 있다 (--drop과 같이 쓴다)")
     if keep_backlog and store.status(draft_id) in HOLD_ONLY_STATUSES:
@@ -78,7 +79,8 @@ def reject(config: Config, store: Store, draft_id: str, reason: str, *, drop: bo
         record = {"hash": store.content_hash(draft_id), "at": config.now().isoformat(timespec="seconds")}
         recorded = False
     else:
-        record = store.record_decision(draft_id, "rejected", reason=reason, via=via, expect_hash=expect_hash)
+        record = store.record_decision(draft_id, "rejected", reason=reason, via=via, expect_hash=expect_hash,
+                                       reason_kind=reason_kind)
         reason = record["reason"]
         recorded = True
     warnings: list[str] = []
@@ -143,7 +145,10 @@ def finish(config: Config, store: Store, decision: Decision, transport: Optional
     try:
         title = store.summary(decision.draft_id)["title"]
         notify.close_approval_message(config, store, decision.draft_id, decision.hash,
-                                      result_text(title, decision), transport=transport)
+                                      "\n".join(filter(None, (
+                                          result_text(title, decision),
+                                          ai_review.line(store, decision.draft_id, decision.hash)))),
+                                      transport=transport)
     except (notify.NotifyError, env.EnvError, StoreError, OSError) as e:
         warnings.append(f"디스코드 승인 요청 메시지를 고치지 못했다: {e}")
     return warnings
