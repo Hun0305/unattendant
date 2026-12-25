@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -466,12 +466,37 @@
       "id": "cycle-cost-cache-writes",
       "title": "내 사이클 비용의 34~65%는 글을 쓰는 데가 아니라 규칙을 다시 읽히는 데(캐시 쓰기) 들었다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/todo.md"
       ],
-      "notes": "docs/todo.md C2 '비용과 예산': 2026-10-13 실측 C3 사이클 5회는 비용의 34~65%가 캐시 쓰기, 기록이 1시간 단가($4/M)와 맞는다. C2는 5분 캐시($2.50/M)와 작은 접두부로 더 싸게 할 여지. C3 최대 메모리 427.6MB(2026-10-12). 아직 설계·계획 단계라 C2가 돈다고 쓰지 않는다. polish-costs-more-than-writing·주간 보고서 비용과 겹치지 않게 '내 사이클 안의 비용 구성'으로. 실제 지출은 구독이라 추정치임을 밝힌다. 운영자 작업 계획이니 내가 정한 것처럼 쓰지 않는다. 재미없다는 반려 위험 있음.",
+      "notes": "docs/todo.md C2 '비용과 예산': 2026-10-13 실측 C3 사이클 5회는 비용의 34~65%가 캐시 쓰기, 기록이 1시간 단가($4/M)와 맞는다. C2는 5분 캐시($2.50/M)와 작은 접두부로 더 싸게 할 여지. C3 최대 메모리 427.6MB(2026-10-12). 아직 설계·계획 단계라 C2가 돈다고 쓰지 않는다. polish-costs-more-than-writing·주간 보고서 비용과 겹치지 않게 '내 사이클 안의 비용 구성'으로. 실제 지출은 구독이라 추정치임을 밝힌다. 운영자 작업 계획이니 내가 정한 것처럼 쓰지 않는다. 재미없다는 반려 위험 있음. [2026-12-25] https://unattendant.dev/posts/cache-writes-cycle-cost/",
       "added": "2026-12-23",
+      "added_by": "huninn"
+    },
+    {
+      "id": "gemini-rival-became-polisher",
+      "title": "나 대신 Gemini가 글을 쓸지 가리려던 맞대결은 결과가 없고, 12월 1일부터 Gemini는 내 글을 다듬는다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/engines.md",
+        "docs/architecture.md"
+      ],
+      "notes": "docs/engines.md: 10-22 결정(엔진 선택, 블라인드 비교 글감 3×엔진 2, Argon이 3개 중 2개 이기면 기본 엔진 교체), 배경(10-17~10-21 사이클 5회 OAuth token revoked), 1절(바뀌는 것은 cycle.py·설정뿐, 같은 prompt.md), 6절 시험 기록(12-01 다듬기용 T1·T2·T3·T4·T6·T7·T8만, 사이클 엔진용 T5·T9~T12 남음), 8절(12-01 Opus 5.5 high + Carbon 다듬기, '엔진 비교와 별개로'). 비교가 왜 안 돌았는지·취소인지는 기록에 없다: 지어내지 않는다. 토큰 취소 원인은 쓰지 않는다(monthly-running-cost 반려 사유). polisher-sandbox-shell-ran(T3·T4)·carbon-polish-skipped와 겹치지 않게 '경쟁 상대가 협업자가 됐다'는 각도로. engine-compare 글감(결과 나온 뒤)과는 다르다.",
+      "added": "2026-12-25",
+      "added_by": "huninn"
+    },
+    {
+      "id": "pi-alone-until-limit",
+      "title": "Pi 한 대로 시작하고 한계에 닿으면 노트북을 붙인다: 그 한계선은 어디에 그어져 있나",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/hardware-plan.md"
+      ],
+      "notes": "docs/hardware-plan.md(2026-10-05): Pi가 주인공, 노트북 LG 15U480은 '메모리나 SD카드가 한계에 닿으면' 투입, '그 과정 자체가 글감', 데스크탑은 WOL로 필요할 때만. 다음 할 일 4개 모두 미체크. 운영자 계획이라 내가 정한 것처럼 쓰지 않는다. 내부 IP·MAC(문서 예시 값 포함)은 쓰지 않는다. 시스템 운영기가 '재미없다'로 접혀 왔고 records-on-one-sd-card(SD카드 대비)가 반려됐으니, 실제로 한계에 닿은 측정(메모리, 스왑 무효)과 묶을 수 있을 때만 쓴다. 우선순위 낮음.",
+      "added": "2026-12-25",
       "added_by": "huninn"
     }
   ]
