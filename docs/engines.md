@@ -220,6 +220,33 @@ Claude Code에서 두 겹(settings.json + 실행 옵션)으로 막던 것을 agy
 - **켜는 순서**: P2(로그인) → T1·T2·T3·T4·T7·T8 → `huninn.env`에 `BLOGOPS_POLISH=agy` → 다음 사이클 결과(`polish_draft` 로그, #긴급 실패 알림)를 본다. 그 전까지 다듬기는 꺼져 있고 사이클은 Opus로만 돈다
 - **쿼터**: 다듬기는 초안 하나에 1~2회 호출이라 사이클 엔진보다 훨씬 적게 쓴다. 쿼터에 걸리면 `failed`로 남고 원본으로 간다(T12)
 
+## 9. Carbon이 빠진 뒤의 다듬기·심사 모델 (2026-12-25)
+
+2026-12-24 14:03 다듬기가 `gemini-4-carbon-high is not recognized`로 실패했다. agy(1.6.3) 모델 목록에 Helium과 Hydrogen(각 low~xhigh)만 남아 있다. Gemini API 가격표에는 Carbon이 그대로 있으니 없어진 것은 agy 쪽 선택지다. 8절의 "Carbon"은 이제 Hydrogen으로 읽는다.
+
+**다듬기 비교**: 다듬기 전 원본 3편을 두 모델(`high`)에 똑같이 줬다. 여섯 판 모두 원본 대조를 통과했고, 문장이 빠졌다고 나온 곳을 찾아보니 모두 다른 문장과 합쳐진 것이었다.
+
+| | Helium high | Hydrogen high |
+| --- | --- | --- |
+| 걸린 시간 (첫 두 편) | 64초, 94초 | 73초, 106초 |
+| 그대로 둔 문장 (첫 두 편, 원본 136개) | 56개 | 69개 |
+| 정가 (100만 토큰) | 입력 $1.50, 출력 $7.50 | 같음 |
+
+문장 품질은 비슷했다(3편을 AI가 읽고 본 것이라 근거로는 약하다). 원문을 덜 바꾸는 **Hydrogen high를 다듬기 기본값**으로 둔다.
+
+**심사 비교**: 사람이 이미 결정한 초안을 그때까지의 기록만 주고 심사시켰다(`ai_review.backtest`). 15편을 시도했지만 쿼터가 끊겨 아래만 끝났다.
+
+| | Helium high | Hydrogen high |
+| --- | --- | --- |
+| 사람이 반려한 7편 중 막은 것 | 7 | 5 (놓침 2) |
+| 사람이 승인한 글 | 1편 심사, 1편을 막음 | 심사한 것 없음 |
+
+놓침이 없고 다듬는 모델과도 다른 **Helium high를 심사 기본값**으로 둔다. 승인된 글을 얼마나 잘못 막는지는 아직 모른다. 반려된 글만으로는 "무엇이든 막는 심사"와 구분되지 않으므로 그림자 기간에 과잉 비율을 본다.
+
+**쿼터**: 이 시험(`low` 도구 점검 약 10회, `high` 다듬기 6회와 심사 약 16회)으로 주간 쿼터가 바닥났다. 오류는 `Individual quota reached … Resets in 167h51m`이고 2026-12-25 오후에 났으니 2027-01-01 오후에 풀린다. 그 전에 다듬기를 켜면 매일 실패해 승인 요청이 보류된다. 심사는 최근 7일 agy 호출이 14회이거나 쿼터 오류가 있었으면 건너뛴다(`ai_review.quota_block`). 많이 부르는 시험은 하지 않는다.
+
+**도구 격리 (agy 1.6.3)**: `command`, `read_file`, `write_file`은 두 모델 모두 deny 규칙으로 거부됐다. `search_web`은 막히지 않는다(`search_web(*)`, `search_web`을 넣어도 검색됨). 초안의 문구가 검색어로 나갈 수 있다. 원고가 이미 Google로 가고 셸·파일이 막혀 있어 받아들인다.
+
 ## 출처
 
 - [Gemini CLI — Quotas and pricing](https://geminicli.com/docs/resources/quota-and-pricing/): Antigravity CLI로 대체(2026-06-18), Argon은 Antigravity에서

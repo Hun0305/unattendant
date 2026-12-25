@@ -84,7 +84,7 @@ class ServerTest(unittest.TestCase):
             result = server.request_approval(draft_id=draft_id)
             self.assertFalse(result["ok"])
             self.assertIn("polish_draft", result["error"])
-            # 건너뛰는 길은 없다. Carbon이 반영한 판 그대로일 때만 통과한다
+            # 건너뛰는 길은 없다. Gemini가 반영한 판 그대로일 때만 통과한다
             self.store.record_polish(draft_id, {"at": self.store._ts(), "model": "m", "status": "applied",
                                                 "from_hash": "x", "to_hash": self.store.content_hash(draft_id)})
             self.assertIsNone(polish.gate(self.store, draft_id))

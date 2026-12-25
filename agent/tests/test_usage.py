@@ -82,6 +82,13 @@ class PriceTest(unittest.TestCase):
         self.assertEqual((row["list_usd"], row["ok"], row["error_kind"]), (0.0, False, "quota"))
 
 
+class NewGeminiPriceTest(unittest.TestCase):
+    def test_helium_and_hydrogen_are_priced(self):
+        for name in ("gemini-helium-high", "gemini-4-hydrogen-high"):
+            usd, _ = usage.cost("google", name, {"input": 1_000_000, "output": 1_000_000}, date(2026, 12, 26))
+            self.assertEqual(usd, 9.0)
+
+
 class LedgerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -92,6 +99,11 @@ class LedgerTest(unittest.TestCase):
 
     def config_at(self, day: str) -> Config:
         return Config(root=self.config.root, site_root=self.config.site_root, clock=at(day))
+
+    def test_helium_and_hydrogen_are_priced(self):
+        for name in ("gemini-helium-high", "gemini-4-hydrogen-high"):
+            usd, _ = usage.cost("google", name, {"input": 1_000_000, "output": 1_000_000}, date(2026, 12, 26))
+            self.assertEqual(usd, 9.0)
 
     def add(self, day: str, provider="anthropic", model="claude-opus-5-5", billing="subscription", **kw):
         api = "agy" if provider == "google" else "claude-code"

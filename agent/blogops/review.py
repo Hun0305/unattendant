@@ -138,7 +138,8 @@ def _cmd_approve(store: Store, args) -> None:
 
 def _cmd_reject(store: Store, args) -> None:
     decision = decisions.reject(store.config, store, args.draft_id, args.reason, drop=args.drop,
-                                keep_backlog=args.keep_backlog)
+                                keep_backlog=args.keep_backlog,
+                                reason_kind="process" if args.process else "content")
     print(f"{'접었다' if args.drop else '반려했다'}: {args.draft_id}")
     print(decisions.next_step(decision))
     _finish(store, decision)
@@ -218,6 +219,8 @@ def main(argv=None) -> int:
     p.add_argument("--drop", action="store_true", help="이 글감을 접는다: 반려 + 보류 + 글감 blocked")
     p.add_argument("--keep-backlog", action="store_true",
                    help="--drop과 같이: 이 초안만 접고 글감은 그대로 둔다. 같은 글감을 다른 초안이 이어 쓸 때")
+    p.add_argument("--process", action="store_true",
+                   help="글이 아니라 절차 때문에 반려한다 (자동 심사 일치율에서 뺀다)")
     sub.add_parser("receipts", help="발행 기록이 빠진 발행 글의 기록 (보이기만 한다)")
     p = sub.add_parser("pause", help="발행 멈추기 (사유 필수)")
     p.add_argument("reason")

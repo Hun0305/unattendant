@@ -59,6 +59,10 @@ class ReasonModal(ui.Modal):
 
     reason = ui.Label(text="사유", component=ui.TextInput(style=discord.TextStyle.paragraph, min_length=2,
                                                           max_length=REASON_MAX, required=True))
+    # 절차 반려는 자동 심사와 사람 결정의 일치율에서 뺀다 (docs/phase2.md 3.4). 고르지 않으면 내용이다
+    kind = ui.Label(text="무엇 때문인가", component=ui.Select(required=False, options=[
+        discord.SelectOption(label="내용 (글감, 제목, 사실)", value="content", default=True),
+        discord.SelectOption(label="절차 (글은 괜찮다)", value="process")]))
 
     def __init__(self, bot: "HuninnBot", action: str, draft_id: str, hash12: str):
         super().__init__(title="반려 사유" if action == "reject" else "글감 접기", timeout=900)
@@ -66,7 +70,8 @@ class ReasonModal(ui.Modal):
         self.reason.text = "Huninn이 읽고 고칠 사유" if action == "reject" else "이 글감을 접는 이유"
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        await self.bot.on_reason(interaction, self.action, self.draft_id, self.hash12, self.reason.component.value)
+        await self.bot.on_reason(interaction, self.action, self.draft_id, self.hash12, self.reason.component.value,
+                                 reason_kind=(self.kind.component.values or ["content"])[0])
 
     async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
         await self.bot.report_error(interaction, error)
@@ -238,12 +243,13 @@ class HuninnBot(discord.Client):
             await self.report_error(interaction, e)
 
     async def on_reason(self, interaction: discord.Interaction, action: str, draft_id: str, hash12: str,
-                        reason: str) -> None:
+                        reason: str, reason_kind: str = "content") -> None:
         if not await self._owner_only(interaction, action):
             return
         try:
             decision = await asyncio.to_thread(decisions.reject, self.config, self.store, draft_id, reason,
-                                               drop=(action == "drop"), expect_hash=hash12, via="discord")
+                                               drop=(action == "drop"), expect_hash=hash12, via="discord",
+                                               reason_kind=reason_kind)
         except StoreError as e:
             await interaction.response.send_message(f"처리할 수 없다: {e}", ephemeral=True)
             return

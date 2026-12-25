@@ -13,7 +13,7 @@ from typing import Optional, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 
-from . import backlog, health, indexnow, log, notify, polish, publish, quality, records, summary, translate
+from . import ai_review, backlog, health, indexnow, log, notify, polish, publish, quality, records, summary, translate
 from .backlog import BacklogError
 from .config import Config
 from .env import EnvError
@@ -255,7 +255,10 @@ def request_approval(draft_id: str) -> dict:
     missing = polish.gate(store, draft_id)
     if missing:
         raise PolishError(missing)
-    return notify.request_approval(config, store, draft_id)
+    result = notify.request_approval(config, store, draft_id)
+    # 요청을 보낸 뒤에 심사한다. 결과는 돌려주지 않는다 (그림자 기간, docs/phase2.md 3.4)
+    ai_review.shadow(config, store, draft_id)
+    return result
 
 
 @tool
