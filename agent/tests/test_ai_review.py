@@ -129,13 +129,13 @@ class AiReviewTest(unittest.TestCase):
         self.store.record_quality(draft_id, True, [])
         order = []
 
-        def request(config, store, d):
+        def request(config, store, d, **k):
             order.append("request")
             return {"draft_id": d, "warnings": []}
 
         with mock.patch.dict(os.environ, {"BLOGOPS_ROOT": str(self.config.root), "BLOGOPS_POLISH": ""}), \
                 mock.patch("blogops.notify.request_approval", side_effect=request), \
-                mock.patch("blogops.ai_review.shadow", side_effect=lambda *a: order.append("review") or {"verdict": "fail"}):
+                mock.patch("blogops.ai_review.shadow", side_effect=lambda *a, **k: order.append("review") or {"verdict": "fail"}):
             server.reset()
             self.addCleanup(server.reset)
             result = server.request_approval(draft_id=draft_id)

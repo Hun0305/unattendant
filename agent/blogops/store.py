@@ -154,6 +154,7 @@ class Store:
             # 파일 하나가 깨져도 목록 전체가 실패하지 않게 한다
             fields = {"title": f"(읽을 수 없음: {e})"}
         decisions = self.decisions(draft_id)
+        request = self.approval_request(draft_id) or {}
         last_reject = next((d for d in reversed(decisions) if d["decision"] == "rejected"), None)
         return {
             "draft_id": draft_id,
@@ -170,6 +171,9 @@ class Store:
             "last_rejection": last_reject,
             "held": meta.get("held"),
             "published": meta.get("published"),
+            # 지금 판의 승인 요청. mode가 veto이고 publish_after가 있으면 사후 거부 창이 열린 것이다
+            "approval_mode": request.get("mode", "required") if request else None,
+            "publish_after": request.get("publish_after"),
         }
 
     def read(self, draft_id: str) -> dict:
@@ -323,18 +327,45 @@ class Store:
             failed.add(record["hash"])
         return len(failed)
 
-    def record_approval_request(self, draft_id: str) -> dict:
+    def approval_request(self, draft_id: str) -> Optional[dict]:
+        """지금 판의 마지막 승인 요청. 요청한 뒤에 내용이 바뀌었으면 None."""
+        requests = self.meta(draft_id).get("approval_requests", [])
+        return requests[-1] if requests and requests[-1]["hash"] == self.content_hash(draft_id) else None
+
+    def record_approval_request(self, draft_id: str, mode: str = "required") -> dict:
         with self._lock():
             if self.status(draft_id) != "ready":
                 raise StoreError(f"품질 검사를 통과한 지금 버전만 승인을 요청할 수 있다 (지금: {self.status(draft_id)})")
-            waiting = [s["draft_id"] for s in self.list_drafts() if s["status"] == "awaiting_approval"]
-            if len(waiting) >= self.config.max_pending_approval:
+            waiting = [s["draft_id"] for s in self.list_drafts()
+                       if s["status"] == "awaiting_approval" and s["approval_mode"] == mode]
+            limit = self.config.max_pending_veto if mode == "veto" else self.config.max_pending_approval
+            if len(waiting) >= limit:
                 raise StoreError(f"이미 승인을 기다리는 초안이 있다: {', '.join(waiting)}")
             meta = self.meta(draft_id)
-            record = {"at": self._ts(), "hash": self.content_hash(draft_id)}
+            record = {"at": self._ts(), "hash": self.content_hash(draft_id), "mode": mode}
             meta["approval_requests"].append(record)
             _write_json(self._dir(draft_id) / "meta.json", meta)
         return record
+
+    def open_veto_window(self, draft_id: str, content_hash: str, publish_after: str) -> None:
+        """운영자에게 알린 뒤에만 부른다. 알린 판이 지금 판과 다르거나 그새 요청이 승인 모드로 바뀌었으면 열지 않는다."""
+        with self._lock():
+            meta = self.meta(draft_id)
+            request = meta["approval_requests"][-1]
+            if request["hash"] != content_hash or request.get("mode") != "veto" \
+                    or self.content_hash(draft_id) != content_hash:
+                raise StoreError("알린 뒤에 초안이나 모드가 바뀌어 거부 창을 열지 않았다")
+            request["publish_after"] = publish_after
+            _write_json(self._dir(draft_id) / "meta.json", meta)
+
+    def require_approval(self, draft_id: str) -> None:
+        """마지막 요청을 사람 승인으로 돌린다. 열린 거부 창은 닫힌다."""
+        with self._lock():
+            meta = self.meta(draft_id)
+            if meta.get("approval_requests"):
+                meta["approval_requests"][-1]["mode"] = "required"
+                meta["approval_requests"][-1].pop("publish_after", None)
+                _write_json(self._dir(draft_id) / "meta.json", meta)
 
     def record_approval_message(self, draft_id: str, content_hash: str, channel_id: str, message_id: str) -> None:
         """승인 요청을 보낸 디스코드 메시지의 위치. 결정이 나면 이 메시지의 버튼을 걷어내는 데 쓴다."""

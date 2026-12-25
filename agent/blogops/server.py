@@ -13,7 +13,7 @@ from typing import Optional, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 
-from . import ai_review, backlog, health, indexnow, log, notify, polish, publish, quality, records, summary, translate
+from . import approval_mode, backlog, health, indexnow, log, notify, polish, publish, quality, records, summary, translate
 from .backlog import BacklogError
 from .config import Config
 from .env import EnvError
@@ -204,10 +204,18 @@ def update_draft(draft_id: str, note: str, title: str = "", description: str = "
 @tool
 def list_drafts() -> dict:
     """초안 목록과 상태: writing(작성 중), ready(품질 통과), awaiting_approval(승인 대기),
-    approved(승인됨, 발행 가능), rejected(반려됨, 사유를 보고 고친다), held(보류), published(발행됨)."""
-    _, store, _ = context()
-    return {"drafts": [{k: d[k] for k in ("draft_id", "status", "title", "series", "backlog_id", "updated_at")}
-                       for d in store.list_drafts()]}
+    approved(승인됨), rejected(반려됨, 사유를 보고 고친다), held(보류), published(발행됨).
+    publishable이 true면 지금 publish_post로 발행할 수 있다(승인됨, 또는 사후 거부 창이 끝남).
+    approval_mode가 veto인 승인 대기 초안은 publish_after까지 운영자가 막지 않으면 발행할 수 있게 된다."""
+    config, store, _ = context()
+    drafts = []
+    for d in store.list_drafts():
+        row = {k: d[k] for k in ("draft_id", "status", "title", "series", "backlog_id", "updated_at")}
+        row["publishable"] = approval_mode.authorize(config, store, d["draft_id"])[0] is not None
+        if d["status"] == "awaiting_approval":
+            row.update(approval_mode=d["approval_mode"], publish_after=d["publish_after"])
+        drafts.append(row)
+    return {"drafts": drafts}
 
 
 @tool
@@ -250,15 +258,14 @@ def polish_draft(draft_id: str) -> dict:
 def request_approval(draft_id: str) -> dict:
     """품질 검사를 통과한 초안의 승인을 요청한다. 디스코드 #승인으로 운영자에게 간다
     (미리보기 링크와 승인·반려·접기 버튼이 붙는다). 승인을 기다리는 초안은 한 번에 하나뿐이다.
+    사후 거부(veto) 시리즈는 자동 심사를 먼저 한다. 통과하면 publish_after 뒤에 발행할 수 있다.
+    requested가 false면 심사에 걸려 요청하지 않은 것이다(review의 reasons와 next를 따른다).
     preview가 false면 미리보기만 못 만든 것이고 승인 요청은 갔다(warnings 참고)."""
     config, store, _ = context()
     missing = polish.gate(store, draft_id)
     if missing:
         raise PolishError(missing)
-    result = notify.request_approval(config, store, draft_id)
-    # 요청을 보낸 뒤에 심사한다. 결과는 돌려주지 않는다 (그림자 기간, docs/phase2.md 3.4)
-    ai_review.shadow(config, store, draft_id)
-    return result
+    return approval_mode.request_approval(config, store, draft_id)
 
 
 @tool
@@ -274,7 +281,7 @@ def get_approval_status(draft_id: str) -> dict:
 
 @tool
 def publish_post(draft_id: str) -> dict:
-    """승인된 초안을 발행한다(하루 1편). 사이트에 올리고 커밋·push한 뒤 공개 주소를 확인한다.
+    """승인됐거나 사후 거부 창이 끝난 초안(list_drafts의 publishable)을 발행한다(하루 1편). 사이트에 올리고 커밋·push한 뒤 공개 주소를 확인한다.
     warnings가 있으면 운영자에게도 알림이 간다."""
     config, store, _ = context()
     if os.environ.get("BLOGOPS_NO_PUBLISH"):

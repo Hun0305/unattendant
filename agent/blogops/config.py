@@ -30,6 +30,8 @@ def find_tool(name: str) -> Optional[str]:
 class Config:
     root: Path  # 운영 레포 체크아웃 (작업실 또는 매장)
     max_pending_approval: int = 1
+    max_pending_veto: int = 2  # 사후 거부 창을 기다리는 초안. 승인 대기와 따로 센다 (docs/phase2.md 3.2)
+    veto_window_hours: int = 12
     daily_publish_limit: int = 1
     max_tool_calls_per_cycle: int = 60
     max_quality_failures: int = 3

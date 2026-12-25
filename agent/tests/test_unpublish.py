@@ -168,6 +168,17 @@ class UnpublishTest(unittest.TestCase):
         publish.publish_post(self.config, self.store, draft_id, verify=ok)
         return draft_id
 
+    def test_unpublish_demotes_veto_series(self):
+        from blogops import approval_mode
+        self.publish()
+        path = approval_mode.config_path(self.config)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"ops-log": "veto"}')
+        unpublish.unpublish_post(self.config, self.store, "naming", "틀린 수치",
+                                 gone=lambda url: True, indexer=lambda c, urls: None)
+        self.assertEqual(approval_mode.effective(self.config, "ops-log"), "required")
+        self.assertTrue(any("승인 모드로 되돌렸다" in str(a) for a in self.sent))
+
     def test_unpublish(self):
         draft_id = self.publish()
         result = unpublish.unpublish_post(self.config, self.store, "naming", "사실과 다른 수치가 있다",

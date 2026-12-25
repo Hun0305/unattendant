@@ -235,6 +235,26 @@ class BotTest(unittest.IsolatedAsyncioTestCase):
         await modal.on_submit(interaction(OWNER))
         self.assertEqual(self.store.decisions(self.draft_id)[-1]["reason_kind"], "process")
 
+    async def test_hold_closes_the_veto_window_with_one_tap(self):
+        self.store.update_draft(self.draft_id, note="고침", ko={"body": good_body("덧붙임.")})
+        self.store.record_quality(self.draft_id, True, [])
+        self.store.record_approval_request(self.draft_id, mode="veto")
+        h = self.store.content_hash(self.draft_id)
+        self.store.record_approval_message(self.draft_id, h, 102, 999)
+        self.store.open_veto_window(self.draft_id, h, "2026-01-01T00:00:00+09:00")
+        with mock.patch("blogops.notify.notify_human") as alert:
+            stranger = interaction(STRANGER)
+            await self.bot.on_button(stranger, "hold", self.draft_id, h[:12])
+            self.assertEqual(self.store.approval_request(self.draft_id)["mode"], "veto")
+            ia = interaction(OWNER)
+            await self.bot.on_button(ia, "hold", self.draft_id, h[:12])
+        self.assertIn("보류함", ia.response.sent[0]["content"])
+        self.assertEqual(self.store.status(self.draft_id), "awaiting_approval")
+        self.assertEqual(self.store.approval_request(self.draft_id)["mode"], "required")
+        self.assertEqual(alert.call_args.args[1], "critical")
+        labels = [b["label"] for r in self.http.call_args.args[2]["components"] for b in r["components"]]
+        self.assertEqual(labels, ["승인", "반려", "접기"])  # 아직 결정할 수 있다
+
     async def test_reason_for_stale_draft_is_refused(self):
         self.store.update_draft(self.draft_id, note="고침", ko={"body": good_body("덧붙임.")})
         sub = interaction(OWNER)

@@ -16,13 +16,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from . import ai_review, backlog, env, log, notify, ondemand, preview
+from . import ai_review, approval_mode, backlog, buttons, env, log, notify, ondemand, preview
 from .config import Config
 from .httpjson import Transport
 from .store import STATUS_LABELS, Store, StoreError
 
-KINDS = ("approved", "rejected", "dropped")
-HEADS = {"approved": "✅ **승인함**", "rejected": "❌ **반려함**", "dropped": "🗂 **접음**"}
+KINDS = ("approved", "rejected", "dropped", "hold")
+HEADS = {"approved": "✅ **승인함**", "rejected": "❌ **반려함**", "dropped": "🗂 **접음**",
+         "hold": "✋ **보류함**"}
+HOLD_NEXT = "거부 창을 닫았다. 승인해야 발행된다."
 APPROVED_NEXT = "다음 사이클(매일 14:00)에서 발행된다. 그 전에 내용이 바뀌면 승인은 풀린다."
 WHAT_NEXT = {  # 반려·접기 뒤 사이클이 하는 일 (ops/huninn/prompt.md의 3번, 4번)
     "rejected": "Huninn이 사유를 읽고 고친 뒤, 품질 검사를 거쳐 다시 승인을 요청한다",
@@ -45,6 +47,7 @@ class Decision:
     reason: Optional[str] = None
     warnings: tuple[str, ...] = ()  # 결정은 났지만 곁다리 처리(글감 상태 등)가 안 된 것
     cycle: Optional[dict] = None  # 반려·접기 뒤 사이클을 바로 돌려 달라는 요청의 결과 (ondemand.request)
+    demoted: Optional[str] = None  # 사후 거부 창에서 막아 시리즈가 승인 모드로 내려갔으면 #긴급에 보낼 문장
     backlog_kept: bool = False  # 접었지만 글감은 그대로 뒀다 (keep_backlog)
 
 
@@ -66,6 +69,19 @@ def approve(config: Config, store: Store, draft_id: str, *, expect_hash: Optiona
     return Decision(draft_id, "approved", record["hash"], record["at"], via)
 
 
+def hold(config: Config, store: Store, draft_id: str, *, expect_hash: Optional[str] = None,
+         via: str = "cli") -> Decision:
+    """사후 거부 창을 닫고 사람 승인으로 돌린다. 막은 것이므로 시리즈도 승인 모드로 내려간다."""
+    summary = preflight(store, draft_id, expect_hash or "")
+    if summary["approval_mode"] != "veto":
+        raise StoreError("사후 거부 창이 열린 초안이 아니다. 승인하기 전에는 발행되지 않는다")
+    store.require_approval(draft_id)
+    at = config.now().isoformat(timespec="seconds")
+    log.append(config, "veto_hold", "operator", draft_id=draft_id, hash=summary["hash"], via=via)
+    demoted = approval_mode.demote(config, store, summary["series"], "운영자가 거부 창에서 글을 보류했다", by="operator")
+    return Decision(draft_id, "hold", summary["hash"], at, via, demoted=demoted)
+
+
 def reject(config: Config, store: Store, draft_id: str, reason: str, *, drop: bool = False,
            keep_backlog: bool = False, expect_hash: Optional[str] = None, via: str = "cli",
            reason_kind: str = "content") -> Decision:
@@ -84,6 +100,10 @@ def reject(config: Config, store: Store, draft_id: str, reason: str, *, drop: bo
         reason = record["reason"]
         recorded = True
     warnings: list[str] = []
+    demoted = None
+    if recorded and reason_kind == "content" and (store.approval_request(draft_id) or {}).get("mode") == "veto":
+        demoted = approval_mode.demote(config, store, store.meta(draft_id)["series"],
+                                       "운영자가 거부 창에서 글을 반려했다", by="operator")
     if drop:
         store.mark_held(draft_id, f"운영자가 접었다: {reason}")
         backlog_id = None if keep_backlog else store.meta(draft_id).get("backlog_id")
@@ -106,13 +126,15 @@ def reject(config: Config, store: Store, draft_id: str, reason: str, *, drop: bo
     except OSError as e:
         warnings.append(f"사이클을 바로 돌리도록 요청하지 못했다: {e}")
     return Decision(draft_id, kind, record["hash"], record["at"], via, reason=reason,
-                    warnings=tuple(warnings), cycle=cycle, backlog_kept=keep_backlog)
+                    warnings=tuple(warnings), cycle=cycle, backlog_kept=keep_backlog, demoted=demoted)
 
 
 def next_step(decision: Decision) -> str:
     """결정 뒤에 무슨 일이 일어나는지. 디스코드 응답, #승인 메시지, review 출력이 같이 쓴다."""
     if decision.kind == "approved":
         return APPROVED_NEXT
+    if decision.kind == "hold":
+        return HOLD_NEXT
     what, lead = WHAT_NEXT[decision.kind], (DROPPED_NOTE if decision.kind == "dropped" else "")
     if decision.backlog_kept:
         what, lead = KEPT_NEXT, KEPT_NOTE
@@ -135,9 +157,19 @@ def result_text(title: str, decision: Decision) -> str:
     return "\n".join(lines)
 
 
+def _hold_buttons(config: Config, store: Store, decision: Decision) -> Optional[list[dict]]:
+    if decision.kind != "hold":
+        return None
+    found = preview.current(config, store, decision.draft_id)
+    return buttons.approval_components(decision.draft_id, decision.hash, found["urls"] if found else None)
+
+
 def finish(config: Config, store: Store, decision: Decision, transport: Optional[Transport] = None) -> list[str]:
     """결정 뒤 정리. 실패해도 결정은 이미 기록됐으니 경고만 돌려준다."""
     warnings = list(decision.warnings)
+    problem = approval_mode.alert(config, decision.demoted, transport)
+    if problem:
+        warnings.append(problem)
     try:
         preview.cleanup(config, store)
     except OSError as e:
@@ -148,7 +180,9 @@ def finish(config: Config, store: Store, decision: Decision, transport: Optional
                                       "\n".join(filter(None, (
                                           result_text(title, decision),
                                           ai_review.line(store, decision.draft_id, decision.hash)))),
-                                      transport=transport)
+                                      transport=transport,
+                                      # 보류한 글은 아직 결정이 남았으니 버튼을 다시 단다
+                                      components=_hold_buttons(config, store, decision))
     except (notify.NotifyError, env.EnvError, StoreError, OSError) as e:
         warnings.append(f"디스코드 승인 요청 메시지를 고치지 못했다: {e}")
     return warnings
