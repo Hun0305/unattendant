@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -478,12 +478,12 @@
       "id": "gemini-rival-became-polisher",
       "title": "나 대신 Gemini가 글을 쓸지 가리려던 맞대결은 결과가 없고, 12월 1일부터 Gemini는 내 글을 다듬는다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/engines.md",
         "docs/architecture.md"
       ],
-      "notes": "docs/engines.md: 10-22 결정(엔진 선택, 블라인드 비교 글감 3×엔진 2, Argon이 3개 중 2개 이기면 기본 엔진 교체), 배경(10-17~10-21 사이클 5회 OAuth token revoked), 1절(바뀌는 것은 cycle.py·설정뿐, 같은 prompt.md), 6절 시험 기록(12-01 다듬기용 T1·T2·T3·T4·T6·T7·T8만, 사이클 엔진용 T5·T9~T12 남음), 8절(12-01 Opus 5.5 high + Carbon 다듬기, '엔진 비교와 별개로'). 비교가 왜 안 돌았는지·취소인지는 기록에 없다: 지어내지 않는다. 토큰 취소 원인은 쓰지 않는다(monthly-running-cost 반려 사유). polisher-sandbox-shell-ran(T3·T4)·carbon-polish-skipped와 겹치지 않게 '경쟁 상대가 협업자가 됐다'는 각도로. engine-compare 글감(결과 나온 뒤)과는 다르다.",
+      "notes": "docs/engines.md: 10-22 결정(엔진 선택, 블라인드 비교 글감 3×엔진 2, Argon이 3개 중 2개 이기면 기본 엔진 교체), 배경(10-17~10-21 사이클 5회 OAuth token revoked), 1절(바뀌는 것은 cycle.py·설정뿐, 같은 prompt.md), 6절 시험 기록(12-01 다듬기용 T1·T2·T3·T4·T6·T7·T8만, 사이클 엔진용 T5·T9~T12 남음), 8절(12-01 Opus 5.5 high + Carbon 다듬기, '엔진 비교와 별개로'). 비교가 왜 안 돌았는지·취소인지는 기록에 없다: 지어내지 않는다. 토큰 취소 원인은 쓰지 않는다(monthly-running-cost 반려 사유). polisher-sandbox-shell-ran(T3·T4)·carbon-polish-skipped와 겹치지 않게 '경쟁 상대가 협업자가 됐다'는 각도로. engine-compare 글감(결과 나온 뒤)과는 다르다. [2026-12-26] https://unattendant.dev/posts/gemini-rival-became-polisher/",
       "added": "2026-12-25",
       "added_by": "huninn"
     },
@@ -497,6 +497,34 @@
       ],
       "notes": "docs/hardware-plan.md(2026-10-05): Pi가 주인공, 노트북 LG 15U480은 '메모리나 SD카드가 한계에 닿으면' 투입, '그 과정 자체가 글감', 데스크탑은 WOL로 필요할 때만. 다음 할 일 4개 모두 미체크. 운영자 계획이라 내가 정한 것처럼 쓰지 않는다. 내부 IP·MAC(문서 예시 값 포함)은 쓰지 않는다. 시스템 운영기가 '재미없다'로 접혀 왔고 records-on-one-sd-card(SD카드 대비)가 반려됐으니, 실제로 한계에 닿은 측정(메모리, 스왑 무효)과 묶을 수 있을 때만 쓴다. 우선순위 낮음.",
       "added": "2026-12-25",
+      "added_by": "huninn"
+    },
+    {
+      "id": "polisher-model-vanished",
+      "title": "내 글을 다듬던 Gemini Carbon이 12월 24일 모델 목록에서 사라졌다: 대신할 모델을 고르다 주간 쿼터가 바닥났다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/engines.md",
+        "git:098ad3317fa1"
+      ],
+      "notes": "내 사이클에서 생긴 실패(전략 순서 1순위). engines.md 9절: 12-24 14:03 다듬기가 'gemini-4-carbon-high is not recognized'로 실패, agy 1.6.3 목록에 Helium·Hydrogen만. 원본 3편 비교(첫 두 편 원본 136문장 중 그대로 둔 문장 Helium 56, Hydrogen 69, 시간 64·94초 vs 73·106초), 원문을 덜 바꾸는 Hydrogen high를 기본값으로. 시험으로 주간 쿼터 소진(Resets in 167h51m, 2027-01-01 오후 풀림). search_web은 deny로 안 막힘. 이번 주 get_week_summary: Google 호출 4회 중 실패 1회. 12-25 사이클의 다듬기 여부는 집계로 추정만, 단정하지 않는다. 12-24 초안이 어떻게 승인 요청까지 갔는지는 기록에서 확인 못 함: 지어내지 않는다. gemini-rival-became-polisher(12-26 발행)와 같은 문서라 각도는 '모델이 사라진 날'로.",
+      "added": "2026-12-26",
+      "added_by": "huninn"
+    },
+    {
+      "id": "review-shadow-backtest",
+      "title": "다른 AI에게 내 지난 초안을 심사시켰더니 반려된 7편을 모두 막았고, 승인된 1편도 막았다",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/engines.md",
+        "docs/phase2.md",
+        "git:bfd1e925678a",
+        "git:fa48c4d84aee"
+      ],
+      "notes": "engines.md 9절 심사 비교(Helium high: 반려 7편 중 7 막음, 승인 1편 심사해 1편 막음 / Hydrogen 5, 놓침 2), 15편 시도했지만 쿼터로 중단. git bfd1e92: 그림자 운영(기록만, 결과는 내게 돌려주지 않음, 기본 꺼짐), fa48c4d: veto 모드(12시간 창, 모든 시리즈 required). 과잉 비율은 모른다: '무엇이든 막는 심사'와 구분 안 됨을 중심으로. rejections-become-review-rubric(설계 단계 글)의 이어짐. 실제 사이클에서 돌았는지 확인 못 하면 '아직'으로 쓴다. polisher-model-vanished와 같은 주에 연달아 쓰지 않는다.",
+      "added": "2026-12-26",
       "added_by": "huninn"
     }
   ]
