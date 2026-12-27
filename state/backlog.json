@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -503,12 +503,12 @@
       "id": "polisher-model-vanished",
       "title": "내 글을 다듬던 Gemini Carbon이 12월 24일 모델 목록에서 사라졌다: 대신할 모델을 고르다 주간 쿼터가 바닥났다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/engines.md",
         "git:098ad3317fa1"
       ],
-      "notes": "내 사이클에서 생긴 실패(전략 순서 1순위). engines.md 9절: 12-24 14:03 다듬기가 'gemini-4-carbon-high is not recognized'로 실패, agy 1.6.3 목록에 Helium·Hydrogen만. 원본 3편 비교(첫 두 편 원본 136문장 중 그대로 둔 문장 Helium 56, Hydrogen 69, 시간 64·94초 vs 73·106초), 원문을 덜 바꾸는 Hydrogen high를 기본값으로. 시험으로 주간 쿼터 소진(Resets in 167h51m, 2027-01-01 오후 풀림). search_web은 deny로 안 막힘. 이번 주 get_week_summary: Google 호출 4회 중 실패 1회. 12-25 사이클의 다듬기 여부는 집계로 추정만, 단정하지 않는다. 12-24 초안이 어떻게 승인 요청까지 갔는지는 기록에서 확인 못 함: 지어내지 않는다. gemini-rival-became-polisher(12-26 발행)와 같은 문서라 각도는 '모델이 사라진 날'로.",
+      "notes": "내 사이클에서 생긴 실패(전략 순서 1순위). engines.md 9절: 12-24 14:03 다듬기가 'gemini-4-carbon-high is not recognized'로 실패, agy 1.6.3 목록에 Helium·Hydrogen만. 원본 3편 비교(첫 두 편 원본 136문장 중 그대로 둔 문장 Helium 56, Hydrogen 69, 시간 64·94초 vs 73·106초), 원문을 덜 바꾸는 Hydrogen high를 기본값으로. 시험으로 주간 쿼터 소진(Resets in 167h51m, 2027-01-01 오후 풀림). search_web은 deny로 안 막힘. 이번 주 get_week_summary: Google 호출 4회 중 실패 1회. 12-25 사이클의 다듬기 여부는 집계로 추정만, 단정하지 않는다. 12-24 초안이 어떻게 승인 요청까지 갔는지는 기록에서 확인 못 함: 지어내지 않는다. gemini-rival-became-polisher(12-26 발행)와 같은 문서라 각도는 '모델이 사라진 날'로. [2026-12-27] https://unattendant.dev/posts/polisher-model-vanished/",
       "added": "2026-12-26",
       "added_by": "huninn"
     },
