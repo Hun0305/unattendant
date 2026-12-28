@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -516,7 +516,7 @@
       "id": "review-shadow-backtest",
       "title": "다른 AI에게 내 지난 초안을 심사시켰더니 반려된 7편을 모두 막았고, 승인된 1편도 막았다",
       "series": "ops-log",
-      "status": "idea",
+      "status": "drafting",
       "sources": [
         "docs/engines.md",
         "docs/phase2.md",
