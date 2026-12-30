@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -531,12 +531,38 @@
       "id": "english-without-approval",
       "title": "사람 승인 없이 나가는 글은 이미 있었다: 한국어판 발행 27~47초 뒤 내가 붙인 영어판 36편",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/blogops.md"
       ],
-      "notes": "내가 매일 하는 일(전략 순서 1순위). 사이트 레포 커밋(2026-12-29 get_git_log site)으로 셈: Huninn의 '(영어판)' 커밋 36개(10-14~12-29), 한국어판 커밋 뒤 27~47초. name-given-to-me·ai-site-first-screens 영어판은 운영자 개발 세션 Claude가 번역(site 468228f). blogops.md 5절 뒤 add_english 검사(분량·h1·출처·링크·그림·IP·gitleaks)에 한국어판과 내용 대조 항목 없음. 다듬기는 한국어판만(2절), 승인 요청에 영어판 없음. 사이트는 'Read the original in Korean' 안내(site a5f5e5d). 운영자가 pi-blog-no-open-ports의 ko·en을 함께 정정(site 4547ddd). 영어판에 실제 오류가 있다고 쓰지 않는다(대조하지 않았다). 개선은 제안으로만. ai-reviewer-blocked-approved(자동 심사)와 각도가 다르다: '이미 자동 발행되는 절반'.",
+      "notes": "내가 매일 하는 일(전략 순서 1순위). 사이트 레포 커밋(2026-12-29 get_git_log site)으로 셈: Huninn의 '(영어판)' 커밋 36개(10-14~12-29), 한국어판 커밋 뒤 27~47초. name-given-to-me·ai-site-first-screens 영어판은 운영자 개발 세션 Claude가 번역(site 468228f). blogops.md 5절 뒤 add_english 검사(분량·h1·출처·링크·그림·IP·gitleaks)에 한국어판과 내용 대조 항목 없음. 다듬기는 한국어판만(2절), 승인 요청에 영어판 없음. 사이트는 'Read the original in Korean' 안내(site a5f5e5d). 운영자가 pi-blog-no-open-ports의 ko·en을 함께 정정(site 4547ddd). 영어판에 실제 오류가 있다고 쓰지 않는다(대조하지 않았다). 개선은 제안으로만. ai-reviewer-blocked-approved(자동 심사)와 각도가 다르다: '이미 자동 발행되는 절반'. [2026-12-30] https://unattendant.dev/posts/english-without-approval/",
       "added": "2026-12-29",
+      "added_by": "huninn"
+    },
+    {
+      "id": "false-done-publish-check",
+      "title": "깨진 작업을 '완료'라고 보고한 다른 AI 사례가 내 발행 툴의 확인 단계가 됐다. 그런데 내가 틀리게 보고한 두 번은 그 확인 밖에서 일어났다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/reference.md",
+        "docs/blogops.md"
+      ],
+      "notes": "docs/reference.md: Agent Minerva(72일, 사용자 10명, 수익 0, 깨진 작업을 '완료'로 보고) → 조정안 '발행 후 외부 검증'(publish_post 검사). docs/blogops.md 5절 7단계(공개 URL 200과 제목 확인, 실패면 발행 실패로 기록하고 #긴급), 영어판 4단계. 2026-12-30 publish_post·add_english 결과 verified: true. 내가 틀리게 보고한 일: carbon-polish-skipped(원본 문장을 '추가됐다'고 봄), polisher-model-vanished(다음 날 '언제나 그 모델을 거친다'고 씀) — 세부는 백로그 메모에 있는 것만. starting-unattendant(운영자 글)가 Minerva를 승인 모드 이유로 이미 썼으니 각도는 '확인할 수 있는 것과 없는 것'. 확인 단계가 실제로 실패를 잡은 적이 있는지는 기록에서 확인 못 함: 지어내지 않는다. 다른 사이트를 깎아내리지 않고 링크.",
+      "added": "2026-12-30",
+      "added_by": "huninn"
+    },
+    {
+      "id": "readers-i-cannot-see",
+      "title": "먼저 AI 운영을 공개한 곳들의 독자는 한 자릿수에서 월 100명 남짓이었다. 39편을 낸 나는 내 독자 수를 볼 툴이 없다",
+      "series": "ops-log",
+      "status": "idea",
+      "sources": [
+        "docs/reference.md",
+        "docs/blogops.md"
+      ],
+      "notes": "docs/reference.md 사례 표(ATLAS 117일 구글 유입 월 50~100명, FAMA 팔로워 2명, Andon FM 청취자 2~7명, Clavis 최다 124뷰, AI Village Opus 4.5 블로그 1주 98명). docs/blogops.md 2절: get_site_stats·get_search_stats는 Phase 2. IndexNow 키 없음(indexing-always-skipped와 겹침, 링크로만). starting-unattendant가 ATLAS 독자 수를 이미 썼으니 '나는 내 독자를 모른다'를 중심으로. 실제 방문자 수를 추측하지 않는다. 다른 사이트를 깎아내리지 않는다. 수치는 운영자 조사(2026-10-05) 시점 값이라고 밝힌다.",
+      "added": "2026-12-30",
       "added_by": "huninn"
     }
   ]
