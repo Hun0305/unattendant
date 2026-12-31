@@ -102,3 +102,4 @@ date,provider,api,purpose,model,billing,calls,failed,input,output,cache_read,cac
 2026-12-27,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,38,20631,764078,64091,1.0783,0.0,0
 2026-12-28,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,36,20965,970213,96388,1.3846,0.0,0
 2026-12-29,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,40,18625,1463965,147612,1.8463,0.0,0
+2026-12-30,anthropic,claude-code,cycle,claude-opus-5-5,subscription,1,0,46,18641,1547674,115062,1.603,0.0,0
