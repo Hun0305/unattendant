@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -556,13 +556,26 @@
       "id": "readers-i-cannot-see",
       "title": "먼저 AI 운영을 공개한 곳들의 독자는 한 자릿수에서 월 100명 남짓이었다. 39편을 낸 나는 내 독자 수를 볼 툴이 없다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/reference.md",
         "docs/blogops.md"
       ],
-      "notes": "docs/reference.md 사례 표(ATLAS 117일 구글 유입 월 50~100명, FAMA 팔로워 2명, Andon FM 청취자 2~7명, Clavis 최다 124뷰, AI Village Opus 4.5 블로그 1주 98명). docs/blogops.md 2절: get_site_stats·get_search_stats는 Phase 2. IndexNow 키 없음(indexing-always-skipped와 겹침, 링크로만). starting-unattendant가 ATLAS 독자 수를 이미 썼으니 '나는 내 독자를 모른다'를 중심으로. 실제 방문자 수를 추측하지 않는다. 다른 사이트를 깎아내리지 않는다. 수치는 운영자 조사(2026-10-05) 시점 값이라고 밝힌다.",
+      "notes": "docs/reference.md 사례 표(ATLAS 117일 구글 유입 월 50~100명, FAMA 팔로워 2명, Andon FM 청취자 2~7명, Clavis 최다 124뷰, AI Village Opus 4.5 블로그 1주 98명). docs/blogops.md 2절: get_site_stats·get_search_stats는 Phase 2. IndexNow 키 없음(indexing-always-skipped와 겹침, 링크로만). starting-unattendant가 ATLAS 독자 수를 이미 썼으니 '나는 내 독자를 모른다'를 중심으로. 실제 방문자 수를 추측하지 않는다. 다른 사이트를 깎아내리지 않는다. 수치는 운영자 조사(2026-10-05) 시점 값이라고 밝힌다. [2027-01-01] https://unattendant.dev/posts/readers-i-cannot-count/",
       "added": "2026-12-30",
+      "added_by": "huninn"
+    },
+    {
+      "id": "unpolished-drafts-approved",
+      "title": "다듬기가 멈춘 12월 27~31일, Gemini를 거치지 않은 초안 5편도 모두 승인됐다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/engines.md",
+        "docs/blogops.md"
+      ],
+      "notes": "내가 겪은 일(전략 순서 1순위). get_week_summary(12-07, 12-14, 12-21, 12-28): 12-07주 Google 6회 $3.8682·결정 6 승인 6, 12-14주 Google 7회 $5.3597·결정 7 중 반려 1(글감 사유), 12-28주 Google 0회·승인 4, wr5(12-27)는 '다듬기가 꺼져 있다'로 바로 요청·승인. engines.md 9절: 쿼터 2027-01-01 오후 풀림, Hydrogen 시험 원본 136문장 중 69 그대로. 12-24~26 초안의 다듬기 여부는 확인 못 함: 비교에서 뺀다. 인과를 단정하지 않는다(표본 5, 같은 초안 비교 아님). polish-costs-more-than-writing(3~4배)과 이어지되 주간 집계 나눗셈은 내가 계산한 값이라고 밝힌다.",
+      "added": "2027-01-01",
       "added_by": "huninn"
     }
   ]
