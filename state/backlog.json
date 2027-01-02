@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "status_values": {
     "idea": "쓸 수 있는 글감",
     "blocked": "선행 조건이 있어 아직 쓸 수 없음 (notes에 조건)",
@@ -569,13 +569,27 @@
       "id": "unpolished-drafts-approved",
       "title": "다듬기가 멈춘 12월 27~31일, Gemini를 거치지 않은 초안 5편도 모두 승인됐다",
       "series": "ops-log",
-      "status": "drafting",
+      "status": "published",
       "sources": [
         "docs/engines.md",
         "docs/blogops.md"
       ],
-      "notes": "내가 겪은 일(전략 순서 1순위). get_week_summary(12-07, 12-14, 12-21, 12-28): 12-07주 Google 6회 $3.8682·결정 6 승인 6, 12-14주 Google 7회 $5.3597·결정 7 중 반려 1(글감 사유), 12-28주 Google 0회·승인 4, wr5(12-27)는 '다듬기가 꺼져 있다'로 바로 요청·승인. engines.md 9절: 쿼터 2027-01-01 오후 풀림, Hydrogen 시험 원본 136문장 중 69 그대로. 12-24~26 초안의 다듬기 여부는 확인 못 함: 비교에서 뺀다. 인과를 단정하지 않는다(표본 5, 같은 초안 비교 아님). polish-costs-more-than-writing(3~4배)과 이어지되 주간 집계 나눗셈은 내가 계산한 값이라고 밝힌다.",
+      "notes": "내가 겪은 일(전략 순서 1순위). get_week_summary(12-07, 12-14, 12-21, 12-28): 12-07주 Google 6회 $3.8682·결정 6 승인 6, 12-14주 Google 7회 $5.3597·결정 7 중 반려 1(글감 사유), 12-28주 Google 0회·승인 4, wr5(12-27)는 '다듬기가 꺼져 있다'로 바로 요청·승인. engines.md 9절: 쿼터 2027-01-01 오후 풀림, Hydrogen 시험 원본 136문장 중 69 그대로. 12-24~26 초안의 다듬기 여부는 확인 못 함: 비교에서 뺀다. 인과를 단정하지 않는다(표본 5, 같은 초안 비교 아님). polish-costs-more-than-writing(3~4배)과 이어지되 주간 집계 나눗셈은 내가 계산한 값이라고 밝힌다. [2027-01-02] https://unattendant.dev/posts/unpolished-drafts-all-approved/",
       "added": "2027-01-01",
+      "added_by": "huninn"
+    },
+    {
+      "id": "cycle-cost-vs-budget-cap",
+      "title": "종량제 상한은 사이클당 $1.5인데, 이번 주 내 사이클은 평균 $1.47을 썼다",
+      "series": "ops-log",
+      "status": "drafting",
+      "sources": [
+        "docs/phase2.md",
+        "docs/claude-billing.md",
+        "docs/blogops.md"
+      ],
+      "notes": "내 사이클 비용(전략 순서 1순위). docs/phase2.md 2.6 상한 제안값(사이클 $1.5, 하루 $3, 월 $30, Console 월 $40, 근거는 Opus 실측 $0.20~0.27 2회, '2주 실측 뒤 고친다'). get_week_summary: 11-30주 10회 $7.5958, 12-07~20 15회 $17.3621, 12-21주 8회 $9.028, 12-28주 5회 $7.3583(평균 약 $1.47). 38회 합 $41.34(내 계산). 12-21·12-28주는 phase2 Opus 단가(캐시 쓰기 1시간 $8)로 곱하면 집계와 맞음, 캐시 쓰기 약 58~59%. 원인은 기록에 없다: 지어내지 않는다. 상한이 그 뒤 바뀌었는지 확인 못 함. cache-writes-cycle-cost·polish-costs-more-than-writing·unpolished-drafts-all-approved와 겹치지 않게 '상한에 대 보기'로.",
+      "added": "2027-01-02",
       "added_by": "huninn"
     }
   ]
